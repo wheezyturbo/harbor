@@ -15,8 +15,11 @@ Then open http://localhost:8000.
 | `js/sea.js` | sky, sea, the great wave, rain |
 | `js/port.js`, `js/fleet.js`, `js/keeper.js` | the town, the ships and boxes, the harbour master |
 | `js/engine.js`, `js/main.js` | scrolling, quality levels, the page |
+| `js/load.js`, `js/unpack.js` | the models, fetched and unpacked beside the page |
 | `packs/*.bin` | the models |
 
-With motion switched off, or without WebGL 2, the page shows still pictures instead.
+Before the film opens, a few frames are timed behind the opening picture and the resolution is set to what the machine can hold. `?tier=0` to `?tier=3` forces a quality level and `?hud` shows the frame time.
 
-Libraries: three.js and Lenis, both MIT. See `js/vendor/LICENSES.txt`.
+With motion switched off, without WebGL 2, or without a graphics chip, the page shows still pictures instead. The Motion button brings the film back.
+
+Libraries: three.js and Lenis, both MIT. See `js/vendor/LICENSES.txt`. Fonts: Big Shoulders Display and IBM Plex, both under the SIL Open Font License; see `fonts/`.

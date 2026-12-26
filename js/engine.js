@@ -85,15 +85,17 @@ function create(o) {
   function go(u, now) { var y = toY(u); if (lenis) lenis.scrollTo(y, { immediate: !!now || Math.abs(u - g) > CUT }); else win.scrollTo({ left: 0, top: y, behavior: now || Math.abs(u - g) > CUT ? 'instant' : 'smooth' }); if (now) land(u); }
 
   /* ---------- quality: judged all the time, changed only when the picture stands still (or is still covered) ---------- */
-  var ms = [], bad = 0, good = 0, back = 1, skip = 20;
+  var ms = [], bad = 0, good = 0, back = 1, skip = 20, tuning = null, tries = 0, crawl = 0, stall = 0, SLOW = 75;
   function judge(d) {
-    if (o.fixed) return; if (skip > 0) { skip--; return; } ms.push(d); if (ms.length < 60) return; ms.sort(function (a, b) { return a - b; }); var mid = ms[30]; S.ms = mid; ms.length = 0;
-    if (mid > 21) { good = 0; if (++bad >= (mid > 38 ? 1 : 2) && level < levels.length - 1) { bad = 0; want(lower(level, mid > 38 ? 2 : 1)); } } else { bad = 0; if (mid < 18 && ++good > 20 && back && level > 0) { good = 0; back = 0; want(higher(level)); } }         // one try at going back up, then it stays
+    if (o.fixed || (covered && !tuning)) return; if (skip > 0) { skip--; return; } ms.push(d); var need = d > 150 ? (tuning ? 3 : 9) : tuning ? 9 : 60; if (ms.length < need) return; ms.sort(function (a, b) { return a - b; }); var mid = ms[ms.length >> 1]; S.ms = mid; ms.length = 0;
+    if (tuning) { if (mid > 21 && level < levels.length - 1 && ++tries < 5) { want(lower(level, mid > 38 ? 2 : 1)); return; } var f = tuning; tuning = null; if (tries) back = 0; f(mid <= SLOW); return; }
+    if (mid > SLOW && level === levels.length - 1) { if (++crawl > 2 && o.onSlow) { crawl = 0; o.onSlow(); return; } } else crawl = 0;
+    if (mid > 21) { good = 0; if (++bad >= (mid > 26 ? 1 : 2) && level < levels.length - 1) { bad = 0; want(lower(level, mid > 38 ? 2 : 1)); } } else { bad = 0; if (mid < 18 && ++good > 20 && back && level > 0) { good = 0; back = 0; want(higher(level)); } }         // one try at going back up, then it stays
   }
   var next = -1; function want(l) { next = l; tier = true; }
   function settle() { // everything that may reallocate the canvas or move the page's measures waits for this
     if (dirty) { remeasure(); tier = false; if (next >= 0) { level = next; next = -1; buffer(); } return; }
-    var c = S.vis > S.SH; if (c) S.SH = cover(); if (tier || c) { tier = false; if (next >= 0) { level = next; next = -1; } skip = 20; ms.length = 0; buffer(); }
+    var c = S.vis > S.SH; if (c) S.SH = cover(); if (tier || c) { tier = false; if (next >= 0) { level = next; next = -1; } skip = tuning ? 3 : 20; ms.length = 0; buffer(); }
   }
 
   /* ---------- the loop: one, never two ---------- */
@@ -101,7 +103,7 @@ function create(o) {
   function run() { if (!id && awake()) id = win.requestAnimationFrame(tick); }
   function halt() { if (id) win.cancelAnimationFrame(id); id = 0; }
   function tick(now) {
-    id = 0; run(); var d = last ? now - last : 0; last = now; if (d > 250 || d < 0) { d = 0; skip = 20; ms.length = 0; } if (d) judge(d);
+    id = 0; run(); var d = last ? now - last : 0; last = now; if (d < 0) d = 0; if (d > 250) { if (tuning || ++stall > 4) judge(d); else { skip = 20; ms.length = 0; } d = 0; } else if (d) { stall = 0; judge(d); }          // one long gap is a nap or a hiccup; five in a row are a machine that can't keep up
     if (lenis) lenis.raf(now); var y = yNow(); if (y !== lastY) { lastY = y; moved = now; } if (fingers) moved = now;
     var g0 = g, dt = d / 1000; if (held === null) g = toU(y);
     if (fresh && !d) fol.set(g); else if (phase === 0) { fol.step(g0, g, dt); if (Math.abs(g - fol.x) > CUT) { phase = 1; n.cuts++; } }
@@ -131,6 +133,8 @@ function create(o) {
       if (o.hud) { hud = doc.createElement('pre'); hud.style.cssText = 'position:fixed;left:6px;top:64px;z-index:99;margin:0;padding:6px 8px;background:#000c;color:#fff;font:11px/1.4 monospace;white-space:pre-wrap;max-width:92vw;pointer-events:none'; doc.body.appendChild(hud); }
       last = 0; lastY = yNow(); land(toU(lastY)); run(); return api;
     },
+    /* a few pictures timed while the still one covers them, so that the film opens at a size this machine can hold. done(false): even the smallest is far too slow */
+    tune: function (done) { if (o.fixed) { done(true); return; } tuning = done; tries = 0; skip = 4; ms.length = 0; },
     reveal: function () { covered = false; skip = 20; ms.length = 0; }, refresh: function () { dirty = true; },
     stop: function () { on = false; halt(); clearTimeout(sizeT); sizeT = 0; held = null; off.forEach(function (f) { f(); }); off = []; if (lenis) { lenis.destroy(); lenis = null; } if (probe) probe.remove(); if (hud) { hud.remove(); hud = null; } html.classList.remove('tall', 'wide'); html.style.removeProperty('--vh'); }
   };

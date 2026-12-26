@@ -81,12 +81,21 @@ var U = H.U = {
 };
 /* one tile of brushwork for the whole port: strokes, fine grain, smudges, height */
 H.detail = (function () {
-  var n = 512, d = new Uint8Array(n * n * 4), R = H.rng(77), i, k; function lay(cx, cy, seed) { var g = new Float32Array(cx * cy), r = H.rng(seed); for (var q = 0; q < g.length; q++) g[q] = r(); return function (x, y) { x *= cx / n; y *= cy / n; var a = Math.floor(x), b = Math.floor(y), f = x - a, h = y - b; f = f * f * (3 - 2 * f); h = h * h * (3 - 2 * h); var a1 = (a + 1) % cx, b1 = (b + 1) % cy; a %= cx; b %= cy; return (g[b * cx + a] * (1 - f) + g[b * cx + a1] * f) * (1 - h) + (g[b1 * cx + a] * (1 - f) + g[b1 * cx + a1] * f) * h; }; }
-  var s1 = lay(10, 128, 3), s2 = lay(22, 256, 5), s3 = lay(5, 40, 9), g1 = lay(170, 170, 11), g2 = lay(80, 80, 13), b1 = lay(7, 7, 17), b2 = lay(19, 19, 19), b3 = lay(41, 41, 23);
-  for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) { i = (y * n + x) * 4; var st = s1(x, y) * 0.45 + s2(x, y) * 0.35 + s3(x, y) * 0.2, gr = g1(x, y) * 0.6 + g2(x, y) * 0.4, sm = b1(x, y) * 0.5 + b2(x, y) * 0.32 + b3(x, y) * 0.18; d[i] = H.sat((st - 0.5) * 1.7 + 0.5) * 255; d[i + 1] = gr * 255; d[i + 2] = H.sat((sm - 0.5) * 1.9 + 0.5) * 255; d[i + 3] = H.sat(st * 0.6 + gr * 0.25 + sm * 0.15) * 255; }
+  var n = 512, d = new Uint8Array(n * n * 4), i, y, x;
+  /* a layer of soft noise, cx by cy cells. row(y) works out one line of it; where every x falls between its cells is looked up once */
+  function lay(cx, cy, seed) {
+    var g = new Float32Array(cx * cy), r = H.rng(seed), q, A = new Uint16Array(n), B = new Uint16Array(n), F = new Float64Array(n), O = new Float64Array(n), f, a; for (q = 0; q < g.length; q++) g[q] = r();
+    for (q = 0; q < n; q++) { a = Math.floor(q * (cx / n)); f = q * (cx / n) - a; F[q] = f * f * (3 - 2 * f); A[q] = a % cx; B[q] = (a + 1) % cx; }
+    return { o: O, row: function (y) { y *= cy / n; var b = Math.floor(y), h = y - b, b1 = (b + 1) % cy * cx, f, a, a1; h = h * h * (3 - 2 * h); b = b % cy * cx; for (var x = 0; x < n; x++) { f = F[x]; a = A[x]; a1 = B[x]; O[x] = (g[b + a] * (1 - f) + g[b + a1] * f) * (1 - h) + (g[b1 + a] * (1 - f) + g[b1 + a1] * f) * h; } } };
+  }
+  var LL = [lay(10, 128, 3), lay(22, 256, 5), lay(5, 40, 9), lay(170, 170, 11), lay(80, 80, 13), lay(7, 7, 17), lay(19, 19, 19), lay(41, 41, 23)], s1 = LL[0].o, s2 = LL[1].o, s3 = LL[2].o, g1 = LL[3].o, g2 = LL[4].o, b1 = LL[5].o, b2 = LL[6].o, b3 = LL[7].o, st, gr, sm, z;
+  function paint(y) { i = y * n * 4; for (x = 0; x < 8; x++) LL[x].row(y); for (x = 0; x < n; x++, i += 4) { st = s1[x] * 0.45 + s2[x] * 0.35 + s3[x] * 0.2; gr = g1[x] * 0.6 + g2[x] * 0.4; sm = b1[x] * 0.5 + b2[x] * 0.32 + b3[x] * 0.18; z = (st - 0.5) * 1.7 + 0.5; d[i] = (z < 0 ? 0 : z > 1 ? 1 : z) * 255; d[i + 1] = gr * 255; z = (sm - 0.5) * 1.9 + 0.5; d[i + 2] = (z < 0 ? 0 : z > 1 ? 1 : z) * 255; z = st * 0.6 + gr * 0.25 + sm * 0.15; d[i + 3] = (z < 0 ? 0 : z > 1 ? 1 : z) * 255; } }
   var t = new T.DataTexture(d, n, n, T.RGBAFormat); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = H.q.aniso; t.needsUpdate = true; U.uDet.value = t;
-  var e = new Uint8Array(n * n * 4), hh = function (x, y) { return d[(((y + n) % n) * n + (x + n) % n) * 4 + 3]; }; for (y = 0; y < n; y++) for (x = 0; x < n; x++) { i = (y * n + x) * 4; e[i] = 128 + H.sat(((hh(x + 1, y) - hh(x - 1, y)) / 90) * 0.5 + 0.5) * 254 - 127; e[i + 1] = 128 + H.sat(((hh(x, y + 1) - hh(x, y - 1)) / 90) * 0.5 + 0.5) * 254 - 127; e[i + 2] = 255; e[i + 3] = 255; }
-  var t2 = new T.DataTexture(e, n, n, T.RGBAFormat); t2.wrapS = t2.wrapT = T.RepeatWrapping; t2.magFilter = T.LinearFilter; t2.minFilter = T.LinearMipmapLinearFilter; t2.generateMipmaps = true; t2.anisotropy = H.q.aniso; t2.needsUpdate = true; U.uDetN.value = t2; return t;
+  var e = new Uint8Array(n * n * 4), SL = new Uint8Array(511); for (i = 0; i < 511; i++) SL[i] = 128 + H.sat(((i - 255) / 90) * 0.5 + 0.5) * 254 - 127;          // its slopes, for the relief
+  function slope(y) { i = y * n * 4; var r0 = y * n * 4 + 3, up = (y + 1) % n * n * 4 + 3, dn = (y + n - 1) % n * n * 4 + 3; for (x = 0; x < n; x++, i += 4) { e[i] = SL[d[r0 + ((x + 1) & 511) * 4] - d[r0 + ((x + 511) & 511) * 4] + 255]; e[i + 1] = SL[d[up + x * 4] - d[dn + x * 4] + 255]; e[i + 2] = 255; e[i + 3] = 255; } }
+  var t2 = new T.DataTexture(e, n, n, T.RGBAFormat); t2.wrapS = t2.wrapT = T.RepeatWrapping; t2.magFilter = T.LinearFilter; t2.minFilter = T.LinearMipmapLinearFilter; t2.generateMipmaps = true; t2.anisotropy = H.q.aniso; t2.needsUpdate = true; U.uDetN.value = t2;
+  /* painted a few lines at a time: call it until it answers false. H.remat does whatever is left, so nothing is ever drawn without it */
+  var at = 0; H.brush = function () { if (at >= n * 2) return false; for (var q = 0; q < 16; q++, at++) if (at < n) paint(at); else slope(at - n); return at < n * 2; }; return t;
 })();
 /* light that every material shares: declarations, shadow, sky, haze, film curve. `finish` is the last call of every shader in the port */
 H.LIGHT = [
@@ -102,8 +111,8 @@ H.LIGHT = [
   'float beamOn(vec3 w){ if (uBeam.z < 0.004) return 0.0; vec2 r = w.xz - vec2(-52.0, -18.0); float d = length(r) + 0.001; return smoothstep(0.990, 0.9992, abs(dot(r / d, uBeam.xy))) * smoothstep(5.0, 14.0, d) * uBeam.z; }',
   /* warm pools under the row of street lamps, every 26 units along the quay */
   'vec3 lamps(vec3 w, vec3 n){ vec3 c = vec3(0.0); if (uNight > 0.004) { float x = mod(w.x + 193.0, 26.0) - 13.0; vec3 L = vec3(-x, 11.8 - w.y, -11.7 - w.z); float d2 = dot(L, L); float nl = max(dot(n, L * inversesqrt(d2)), 0.0) * 0.85 + 0.15; c += vec3(1.0, 0.56, 0.24) * nl * uNight * 26.0 / (d2 + 6.0) * step(w.x, 232.0) * step(-206.0, w.x) * smoothstep(13.0, 10.5, w.y); }',
-  '  for (int i = 0; i < 3; i++) { vec3 q = uLampP[i].xyz - w; float r = uLampP[i].w; if (r > 0.0) { float dd = dot(q, q); float f = max(0.0, 1.0 - dd / (r * r)); c += uLampC[i] * (max(dot(n, q * inversesqrt(dd + 1e-4)), 0.0) * 0.8 + 0.2) * f * f / (dd * 0.35 + 0.6); } } return c; }',
-  'vec3 haze(vec3 c, vec3 w, float keep){ vec3 v = w - cameraPosition; float d = length(v); v /= d; float g = exp(-max(w.y, 0.0) * 0.012) * 0.75 + 0.25; float f = 1.0 - exp(-pow(d * uFogD * g, 1.25)); vec3 fc = mix(uFog, uFogS, pow(max(dot(v, uSun), 0.0), 5.0)); float lum = dot(c, vec3(0.3, 0.59, 0.11)); c = mix(c, vec3(lum), f * 0.45 * keep); return mix(c, fc, f * keep); }',
+  '  if (uLampP[0].w + uLampP[1].w + uLampP[2].w > 0.0) for (int i = 0; i < 3; i++) { vec3 q = uLampP[i].xyz - w; float r = uLampP[i].w; if (r > 0.0) { float dd = dot(q, q); float f = max(0.0, 1.0 - dd / (r * r)); c += uLampC[i] * (max(dot(n, q * inversesqrt(dd + 1e-4)), 0.0) * 0.8 + 0.2) * f * f / (dd * 0.35 + 0.6); } } return c; }',
+  'vec3 haze(vec3 c, vec3 w, float keep){ vec3 v = w - cameraPosition; float d = length(v); v /= d; float g = exp(-max(w.y, 0.0) * 0.012) * 0.75 + 0.25; float x = d * uFogD * g, f = 1.0 - exp(-x * sqrt(sqrt(x))), s = max(dot(v, uSun), 0.0), s2 = s * s; vec3 fc = mix(uFog, uFogS, s2 * s2 * s); float lum = dot(c, vec3(0.3, 0.59, 0.11)); c = mix(c, vec3(lum), f * 0.45 * keep); return mix(c, fc, f * keep); }',
   /* film: exposure, a neutral shoulder that keeps the paint colours, then to the screen */
   'vec3 film(vec3 c){ c *= uExp; float x = min(c.r, min(c.g, c.b)); float o = x < 0.08 ? x - 6.25 * x * x : 0.04; c -= o; float p = max(c.r, max(c.g, c.b)); const float s = 0.74; if (p > s) { float d = 1.0 - s; float np = 1.0 - d * d / (p + d - s); c *= np / p; float g = 1.0 - 1.0 / (0.15 * (p - np) + 1.0); c = mix(c, vec3(np), g); } return pow(max(c, 0.0), vec3(1.0 / 2.2)); }',
   'float band(float nl, float sh){ return smoothstep(0.10, 0.19, nl) * smoothstep(0.30, 0.62, sh); }',
@@ -113,7 +122,7 @@ H.LIGHT = [
 ].join('\n') + '\n';
 /* ---------- the painted-model material. defines: SKIN, HAIR, CLOTH, GLASS, RIG (bones), INST_ID, DECAL, WATERLINE ---------- */
 var PV = [
-  'attribute vec4 aMask; varying vec4 vCol; varying vec3 vN; varying vec3 vW; varying vec4 vMask; varying vec3 vO; varying vec3 vON; varying float vId; uniform float uTime;',
+  'attribute vec4 aMask; varying vec4 vCol; varying vec3 vN; varying vec3 vW; varying vec4 vMask; varying vec3 vO; varying vec3 vON; varying float vId; uniform float uTime;', '#if TIER < 2', 'varying vec4 vFg; uniform vec3 uFog, uFogS, uSun; uniform float uFogD;', '#endif',
   '#ifdef HAIR', 'attribute vec4 aTan; uniform vec3 uWind;', '#endif',
   '#ifdef RIG', 'attribute vec4 aJ; attribute vec4 aWt; uniform mat4 uBone[RIG];', '#endif',
   '#ifdef DECAL', 'varying vec2 vUv;', '#endif',
@@ -129,12 +138,14 @@ var PV = [
   '  vec4 w = modelMatrix * p; vN = normalize(mat3(modelMatrix) * n);',
   '  #ifdef HAIR', '  float hk = aTan.w * aTan.w * 0.85; w.xyz += (uWind + vec3(uWind.z, 0.3 * length(uWind), -uWind.x) * sin(uTime * 4.0 + position.x * 7.0 + position.y * 6.0) * 0.25) * hk; w.y += sin(uTime * 1.7 + position.z * 8.0) * 0.004 * hk;', '  #endif',
   '  vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w;',
+  '  #if TIER < 2', '  { vec3 v = vW - cameraPosition; float d = length(v), x = d * uFogD * (exp(-max(vW.y, 0.0) * 0.012) * 0.75 + 0.25), s = max(dot(v / d, uSun), 0.0), s2 = s * s; vFg = vec4(mix(uFog, uFogS, s2 * s2 * s), 1.0 - exp(-x * sqrt(sqrt(x)))); }', '  #endif',
   '}'].join('\n').replace('step(0.75, vMask.b) * 0.0 + INSTCOL', 'INSTCOL');
 var PF = [
-  'varying vec4 vCol; varying vec3 vN; varying vec3 vW; varying vec4 vMask; varying vec3 vO; varying vec3 vON; varying float vId;',
+  'varying vec4 vCol; varying vec3 vN; varying vec3 vW; varying vec4 vMask; varying vec3 vO; varying vec3 vON; varying float vId;', '#if TIER < 2', 'varying vec4 vFg;', '#endif',
   '#ifdef DECAL', 'varying vec2 vUv; uniform sampler2D uAtlas;', '#endif', '#ifdef FRAG_HEAD', 'FRAG_HEAD', '#endif',
   'vec3 vivid(vec3 c){ float l = dot(c, vec3(0.3, 0.59, 0.11)); c = max(mix(vec3(l), c, 1.32), 0.0); return c * (1.0 + 0.55 * (1.0 - c)); }',
   'vec3 lin(vec3 c){ return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878); }',
+  '#if TIER < 2', '#define STUDIO(r, k) mix(uGnd * 0.8, mix(uHor, uSky * 1.15, smoothstep(0.0, 0.7, r.y)), smoothstep(-0.3, 0.2, r.y))', '#else', '#define STUDIO studio', '#endif',
   'void main(){',
   '  vec3 n = normalize(vN), v = normalize(cameraPosition - vW); if (!gl_FrontFacing) n = -n; float ao = vCol.a, rough = vMask.g, metal = vMask.b, em = vMask.a; vec3 alb = lin(vCol.rgb);',
   '  float dist = length(cameraPosition - vW);',
@@ -150,12 +161,12 @@ var PF = [
   '  if (abs(vMask.g - 0.4353) < 0.0065) { float side = step(abs(vON.y), 0.5), endw = step(0.7, abs(vON.x)), ex = endw > 0.5 ? vO.z : vO.x, by = vO.y > 1.2 ? fract((vO.y - 2.0) / 2.12) * 2.12 - 1.05 : vO.y, seed = vId * 5.0 + floor(vO.y > 1.2 ? vO.y * 0.4717 : 0.0) * 0.37;',
   '    if (vMask.g < 0.4353) { float hw = endw > 0.5 ? 0.89 : 2.17, per = endw > 0.5 ? 0.356 : 0.434, rf = fract((ex + hw) / per), ins = step(abs(ex), hw) * step(abs(by), 0.90 + 2.0 * (1.0 - side)) * step(vON.x, 0.7), k = ins * clamp(per / (fwidth(ex) * 5.0) - 0.3, 0.0, 1.0), ridge = 1.0 - smoothstep(0.26, 0.44, rf) + smoothstep(0.84, 1.0, rf), sl = smoothstep(0.24, 0.30, rf) * smoothstep(0.46, 0.40, rf) - smoothstep(0.82, 0.88, rf); n = normalize(n + cross(vec3(0.0, 1.0, 0.0), n) * (endw > 0.5 ? -sign(vON.x) : sign(vON.z)) * sl * 0.55 * k); ao *= mix(1.0, mix(0.74, 1.04, ridge), k); alb *= mix(1.0, mix(0.76, 1.04, ridge), k); float lw = fwidth(ex) + 0.02, fr = max(1.0 - smoothstep(0.02, 0.02 + lw, abs(abs(ex) - hw)), 1.0 - smoothstep(0.02, 0.02 + lw, abs(abs(by) - 0.92))) * clamp(0.12 / lw - 0.6, 0.0, 1.0) * side; alb *= 1.0 - 0.34 * fr; }',
   '    else if (vO.y < 1.2 && side > 0.5 && vON.x < 0.7) { float hw = endw > 0.5 ? 0.89 : 2.17, rf = fract((ex * (endw > 0.5 ? 1.0 : sign(vON.z)) + hw) / (endw > 0.5 ? 0.364 : 0.434)), ridge = 1.0 - smoothstep(0.28, 0.42, rf) + smoothstep(0.86, 1.0, rf); alb *= mix(1.0, mix(0.72, 1.05, ridge), step(abs(ex), hw) * step(abs(by), 0.90)); }',
-  '    vec4 s1 = texture2D(uDet, vec2(by * 0.026 + seed, ex * 0.17 + seed * 1.7)), s2 = texture2D(uDet, vec2(by * 0.05 + seed * 2.3, ex * 0.043 + seed)); float lum = dot(alb, vec3(0.3, 0.59, 0.11)); alb = mix(alb, vec3(lum) * 0.75 + vec3(0.150, 0.144, 0.122), 0.04 * smoothstep(0.42, 0.72, s2.b));',
+  '    #if TIER > 1', '    vec4 s1 = texture2D(uDet, vec2(by * 0.026 + seed, ex * 0.17 + seed * 1.7)), s2 = texture2D(uDet, vec2(by * 0.05 + seed * 2.3, ex * 0.043 + seed));', '    #else', '    vec4 s1 = d, s2 = d2;', '    #endif', '    float lum = dot(alb, vec3(0.3, 0.59, 0.11)); alb = mix(alb, vec3(lum) * 0.75 + vec3(0.150, 0.144, 0.122), 0.04 * smoothstep(0.42, 0.72, s2.b));',
   '    float run = smoothstep(0.50, 0.78, s1.r) * smoothstep(0.50, 0.72, s2.r * 0.6 + s2.b * 0.4) * side * smoothstep(-1.05, 0.7, by), foot = smoothstep(-0.72 + (d2.b - 0.5) * 0.35, -1.03, by) * side; alb = mix(alb, alb * vec3(0.62, 0.50, 0.50), run * 0.22); alb = mix(alb, vec3(0.255, 0.222, 0.172), foot * 0.10); rough = mix(rough, 0.82, max(run, foot) * 0.8); }',
   '  alb = mix(alb * vec3(0.60, 0.58, 0.74), alb, smoothstep(0.18, 0.62, ao));',                                     // dark wash in the corners
-  '  float wet = uWet * smoothstep(0.35, 0.95, n.y); alb *= mix(vec3(1.0), vec3(0.44, 0.60, 0.74), wet); rough = mix(rough, 0.10, wet * 0.85); n = normalize(mix(n, vec3(0.0, 1.0, 0.0), wet * 0.5));',
+  '  if (uWet > 0.001) { float wet = uWet * smoothstep(0.35, 0.95, n.y); alb *= mix(vec3(1.0), vec3(0.44, 0.60, 0.74), wet); rough = mix(rough, 0.10, wet * 0.85); n = normalize(mix(n, vec3(0.0, 1.0, 0.0), wet * 0.5)); }',
   '  #ifdef FRAG_BODY', '  FRAG_BODY', '  #endif',
-  '  float ft = length((vW - uFoot.xyz) * vec3(1.0, 1.6, 1.0)) / uFoot.w; ao *= mix(1.0, smoothstep(0.15, 1.6, ft) * 0.6 + 0.4, step(0.5, n.y));',
+  '  { vec3 fq = (vW - uFoot.xyz) * vec3(1.0, 1.6, 1.0); float f2 = dot(fq, fq), fr = 1.6 * uFoot.w; if (n.y >= 0.5 && f2 < fr * fr) ao *= smoothstep(0.15, 1.6, sqrt(f2) / uFoot.w) * 0.6 + 0.4; }',
   '  float nl = dot(n, uSun), nv = max(dot(n, v), 0.02); float sh = 1.0;', '  #if defined(SKIN) || defined(HAIR)', '  sh = shadow(vW + uSun * (SELF + uShK), normalize(vN)); nl = dot(n, normalize(uSun + v * 0.55));', '  #else', '  if (nl > -0.2) sh = shadow(vW + uSun * SELF, normalize(vN));', '  #endif',
   '  vec3 amb = mix(uGnd, uSky, n.y * 0.5 + 0.5) * ao; amb += uHor * 0.18 * ao * (1.0 - abs(n.y)); float kao = mix(1.0, ao, 0.35); vec3 key = uKey * sh * kao;',
   '  vec3 lp = lamps(vW, n) * ao + vec3(1.0, 0.93, 0.75) * beamOn(vW) * 1.4;',
@@ -171,14 +182,14 @@ var PF = [
   '  vec3 sd = alb * vec3(1.0, 0.80, 0.92), lf = mix(sd, alb, 0.45) * (uKey * 0.24 + am * 0.46) * smoothstep(0.15, 0.75, nv) * (1.0 - b); vec3 c = alb * (uKey * b + lp) + mix(sd, alb, b * 0.7) * am * mix(1.45, 1.1, b) + sd * uKey * (1.0 - b) * 0.10 + lf; c += alb * vec3(0.26, 0.02, 0.02) * bl * uKey * 0.42; c += (uSky * 0.22 + uKey * 0.24 * b) * alb * smoothstep(0.66, 0.80, 1.0 - nv);',
   '  #else',
   '  float b = band(nl, sh); amb = mix(uGnd, uSky, smoothstep(-0.5, 0.35, n.y)) + uHor * 0.20; float oc = 0.72 + 0.28 * smoothstep(0.25, 0.65, ao); vec3 c = alb * (uKey * b * mix(0.86, 1.0, smoothstep(0.1, 0.8, nl)) + lp) + mix(shade(alb), alb, b * 0.6) * amb * oc;',
-  '  vec3 h = normalize(uSun + v); float nh = max(dot(n, h), 0.0), gl = 1.0 - smoothstep(0.25, 0.62, rough), f1 = pow(1.0 - nv, 4.0); vec3 r = reflect(-v, n);',
+  '  vec3 h = normalize(uSun + v); float nh = max(dot(n, h), 0.0), gl = 1.0 - smoothstep(0.25, 0.62, rough), f1 = (1.0 - nv) * (1.0 - nv); f1 *= f1; vec3 r = reflect(-v, n);',
   '  if (metal > 0.3) { float m = smoothstep(0.10, 0.16, r.y) * (1.0 - smoothstep(0.50, 0.60, r.y)) + 0.6 * smoothstep(0.82, 0.88, r.y); c += alb * (uHor * 0.55 + uKey * 0.30 * b) * m * oc; }',
-  '  if (gl > 0.0) c += (uKey * b * 0.55 * smoothstep(0.0, 0.03, nh - mix(0.999, 0.975, rough)) + studio(r, rough) * f1 * 0.35 * oc) * gl; c += (uSky * 0.35 + uKey * 0.30 * b) * alb * smoothstep(0.62, 0.80, 1.0 - nv) * oc; ',
+  '  if (gl > 0.0) c += (uKey * b * 0.55 * smoothstep(0.0, 0.03, nh - mix(0.999, 0.975, rough)) + STUDIO(r, rough) * f1 * 0.35 * oc) * gl; c += (uSky * 0.35 + uKey * 0.30 * b) * alb * smoothstep(0.62, 0.80, 1.0 - nv) * oc; ',
   '  #endif',
   /* windows and bulbs: dark glass by day, lit by night */
   '  if (em > 0.02) { vec3 g = vec3(0.02, 0.03, 0.035) + studio(reflect(-v, n), 0.08) * (0.10 + 0.5 * pow(max(1.0 - nv, 0.0), 4.0)); vec3 lit = alb * vec3(1.25, 0.86, 0.48) * (2.1 + d2.b) ; c = mix(mix(c, g, step(em, 0.9)), lit, clamp(uNight * 1.3 - fract(em * 13.7 + floor(vW.x * 0.37) * 0.31 + floor(vW.y * 0.4) * 0.17) * 0.3, 0.0, 1.0)); }',
   '  #ifdef FRAG_LAST', '  FRAG_LAST', '  #endif',
-  '  gl_FragColor = finish(c, vW, 1.0 - em * uNight * 0.6);',
+  '  #if TIER < 2 && !defined(FOGPIX)', '  { float keep = 1.0 - em * uNight * 0.6; c += uFlash * vec3(0.35, 0.42, 0.46); c = mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))), vFg.a * 0.45 * keep); gl_FragColor = vec4(film(mix(c, vFg.rgb, vFg.a * keep)), 1.0); }', '  #else', '  gl_FragColor = finish(c, vW, 1.0 - em * uNight * 0.6);', '  #endif',
   '  #ifdef DECAL', '  float keep = smoothstep(0.30, 0.55, cover - chip * 0.6 - (d.r - 0.5) * 0.35 * DECAL); if (keep < 0.02) discard; gl_FragColor.a = keep;', '  #endif',
   '}'].join('\n');
 /* H.mat({SKIN:1}, extraUniforms, materialOptions). VERT_HEAD, VERT_BODY, FRAG_HEAD, FRAG_BODY, FRAG_LAST take pieces of GLSL (one line each) */
@@ -188,7 +199,7 @@ H.mat = function (defs, extra, opt) {
   var m = new T.ShaderMaterial({ uniforms: u, vertexShader: vs, fragmentShader: fs, vertexColors: true, defines: df }); m.extensions.derivatives = true; for (k in (opt || {})) m[k] = opt[k]; H.mats.push(m); return m;
 };
 H.mats = [];
-H.remat = function () { H.mats.forEach(function (m) { if (m.defines.TAPS !== H.q.taps || m.defines.TIER !== H.q.tier) { m.defines.TAPS = H.q.taps; m.defines.TIER = H.q.tier; m.needsUpdate = true; } }); };
+H.remat = function () { while (H.brush()); H.mats.forEach(function (m) { if (m.defines.TAPS !== H.q.taps || m.defines.TIER !== H.q.tier) { m.defines.TAPS = H.q.taps; m.defines.TIER = H.q.tier; m.needsUpdate = true; } }); };
 /* every shader the film will use, compiled before the cover lifts, so that no cut has to wait for one. Answers a promise. Call it after the last file has run and the signs are painted */
 H.warm = function (R) {
   var swap = [], more = [pBlur, pSoft, pGlow, pOut], ready = [R.compileAsync ? R.compileAsync(scene, camera) : R.compile(scene, camera)]; scene.traverse(function (m) { if (m.isMesh && m.layers.isEnabled(1)) { swap.push(m, m.material); m.material = m.userData.shMat || (m.isInstancedMesh ? shMatI : m.isBatchedMesh ? shMatB : shMat); } });
@@ -213,6 +224,8 @@ var scene = H.scene = new T.Scene(), camera = H.camera = new T.PerspectiveCamera
 /* layer 1 throws a shadow */
 H.mesh = function (geo, mat, cast) { var m = new T.Mesh(geo.build ? geo.build() : geo, mat || H.MAT); if (cast !== false) m.layers.enable(1); scene.add(m); return m; };
 H.inst = function (geo, mat, n, cast) { var m = new T.InstancedMesh(geo.build ? geo.build() : geo, mat || H.MAT, n); m.frustumCulled = false; if (cast !== false) m.layers.enable(1); m.instanceMatrix.setUsage(T.DynamicDrawUsage); scene.add(m); return m; };
+/* sends only the first n places of a buffer to the chip, and only when it is asked to. What was asked for and has not gone yet (its mesh was not drawn) goes with the next */
+H.send = function (a, n) { var r = a._updateRange; n *= a.itemSize; if (n > r.count) r.count = n; a.needsUpdate = true; };          // three.js (r160) sets the count back to -1 once it has gone. Its newer list of ranges would make rubbish in every picture
 var dummy = new T.Object3D(); dummy.rotation.order = 'YXZ';
 H.ZERO = new T.Matrix4().makeScale(0, 0, 0);
 H.trs = function (x, y, z, ry, rz, sx, sy, sz, rx) { dummy.position.set(x, y, z); dummy.rotation.set(rx || 0, ry || 0, rz || 0); dummy.scale.set(sx === undefined ? 1 : sx, sy === undefined ? (sx === undefined ? 1 : sx) : sy, sz === undefined ? (sx === undefined ? 1 : sx) : sz); dummy.updateMatrix(); return dummy.matrix; };

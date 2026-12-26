@@ -16,14 +16,15 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#14385E">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800;900&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<script>/* film or pages, wide or tall: decided before anything is drawn. Then the first picture is asked for at once, ahead of the rest, and what the film needs behind it. Readers of the pages load none of this */
+(function(w,d){var h=d.documentElement,m='on';try{m=localStorage.getItem('harbour-motion')||(matchMedia('(prefers-reduced-motion: reduce)').matches?'off':'on')}catch(e){}
+if(m!=='on'||!w.WebGL2RenderingContext||!w.DecompressionStream)return;var k=innerWidth/innerHeight<.9?'tall':'wide';h.classList.add('film',k);
+function ask(u,as,late,cors){var l=d.createElement('link');l.rel='preload';l.as=as;if(cors)l.crossOrigin='anonymous';l.setAttribute('fetchpriority',late?'low':'high');l.href=u;d.head.appendChild(l)}
+ask('img/open-'+k+'.avif','image');['port','joel','fleet'].forEach(function(n){ask('packs/'+n+'.bin','fetch',1,1)});
+['sea','light','atlas','port','keeper','fleet','direct'].forEach(function(n){ask('js/'+n+'.js','script',1)});ask('img/ground-ao.jpg','image',1,1)})(window,document)</script>
+<link rel="preload" href="fonts/big-shoulders-display-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/ibm-plex-sans-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/style.css">
-<link rel="preload" href="packs/port.bin" as="fetch" crossorigin>
-<link rel="preload" href="packs/joel.bin" as="fetch" crossorigin>
-<link rel="preload" href="packs/fleet.bin" as="fetch" crossorigin>
-<script>(function(d){var m='on';try{m=localStorage.getItem('harbour-motion')||(matchMedia('(prefers-reduced-motion: reduce)').matches?'off':'on')}catch(e){}if(m==='on'&&window.WebGL2RenderingContext&&window.DecompressionStream)d.classList.add('film',innerWidth/innerHeight<.9?'tall':'wide')})(document.documentElement)</script>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"Person","name":"Joel","jobTitle":"Backend and DevOps engineer","sameAs":["https://github.com/wheezyturbo"],"knowsAbout":["Go","Kubernetes","PostgreSQL","Terraform","Argo CD","Prometheus"]}
 </script>
@@ -31,7 +32,8 @@
 <body>
 <a class="skip" href="#story">Skip to the story</a>
 
-<picture id="poster" aria-hidden="true"><source media="(max-aspect-ratio: 9/10)" srcset="img/open-tall.jpg"><img src="img/open-wide.jpg" alt="" fetchpriority="high"></picture>
+<div id="poster" aria-hidden="true"></div>
+<script>(function(p,c){if(!c.contains('film'))return;var i=new Image(),u='img/open-'+(c.contains('tall')?'tall':'wide');i.alt='';i.setAttribute('fetchpriority','high');i.onerror=function(){i.onerror=null;i.src=u+'.jpg'};i.src=u+'.avif';p.appendChild(i)})(document.getElementById('poster'),document.documentElement.classList)</script>
 <canvas id="sea" aria-hidden="true"></canvas>
 <div id="tags" aria-hidden="true"></div>
 <p id="hint" class="toast" role="status" aria-live="polite"></p>
@@ -62,7 +64,7 @@
 <main id="story" tabindex="-1">
 
 <section class="ch hero" id="first-light">
-  <figure class="still" aria-hidden="true"><img src="img/still-00.jpg" width="1200" height="675" alt="" loading="eager" decoding="async"></figure>
+  <figure class="still" aria-hidden="true"><picture><source srcset="img/still-00.avif" type="image/avif"><img src="img/still-00.jpg" width="1200" height="675" alt="" loading="lazy" decoding="async"></picture></figure>
   <article class="say on" data-at="br" data-a="-1" data-b="0.42">
     <p class="kick">First light</p>
     <h1>I keep a harbour.</h1><p>Joel. Go backend and DevOps engineer. Kubernetes is Greek for <em>helmsman</em>, so here is one working day, and one storm, in a port that is a cluster.</p><p class="hint">Scroll to run the day. Wave to me if you like.</p>
@@ -70,7 +72,7 @@
 </section>
 
 <section class="ch" id="the-yard">
-  <figure class="still" aria-hidden="true"><img src="img/still-01.jpg" width="1200" height="675" alt="" loading="lazy" decoding="async"></figure>
+  <figure class="still" aria-hidden="true"><picture><source srcset="img/still-01.avif" type="image/avif"><img src="img/still-01.jpg" width="1200" height="675" alt="" loading="lazy" decoding="async"></picture></figure>
   <article class="say" data-at="bl" data-a="0.07" data-b="0.52">
     <p class="kick">The build yard</p>
     <h2>A commit becomes a box.</h2><p>Every change is welded shut, then vetted, tested and scanned. The ones that fail go in the skip. The rest get a digest and a place on the rack.</p>
@@ -84,7 +86,7 @@
 </section>
 
 <section class="ch" id="the-ledger">
-  <figure class="still" aria-hidden="true"><img src="img/still-02.jpg" width="1200" height="675" alt="" loading="lazy" decoding="async"></figure>
+  <figure class="still" aria-hidden="true"><picture><source srcset="img/still-02.avif" type="image/avif"><img src="img/still-02.jpg" width="1200" height="675" alt="" loading="lazy" decoding="async"></picture></figure>
   <article class="say" data-at="br" data-a="0.07" data-b="0.48">
     <p class="kick">The ledger</p>
     <h2>The ledger says what should be true.</h2><p>Six services, six of each. A plate stays hollow until its box is really aboard. The lamp turns, compares the board with the water, and closes the difference.</p>
@@ -96,7 +98,7 @@
 </section>
 
 <section class="ch long" id="the-herons">
-  <figure class="still" aria-hidden="true"><img src="img/still-03.jpg" width="1200" height="675" alt="" loading="lazy" decoding="async"></figure>
+  <figure class="still" aria-hidden="true"><picture><source srcset="img/still-03.avif" type="image/avif"><img src="img/still-03.jpg" width="1200" height="675" alt="" loading="lazy" decoding="async"></picture></figure>
   <article class="say" data-at="bl" data-a="0.06" data-b="0.45">
     <p class="kick">The Herons</p>
     <h2>Filter, score, bind.</h2><p>The Herons are the scheduler. No room? Ruled out. Wrong taint? Ruled out. Score the ships that are left, bind the box to the best, next.</p>
@@ -108,7 +110,7 @@
 </section>
 
 <section class="ch" id="the-breakwater">
-  <figure class="still" aria-hidden="true"><img src="img/still-04.jpg" width="1200" height="675" alt="" loading="lazy" decoding="async"></figure>
+  <figure class="still" aria-hidden="true"><picture><source srcset="img/still-04.avif" type="image/avif"><img src="img/still-04.jpg" width="1200" height="675" alt="" loading="lazy" decoding="async"></picture></figure>
   <article class="say" data-at="bl" data-a="0.06" data-b="0.42">
     <p class="kick">The breakwater</p>
     <h2>One gap, and I take the wheel.</h2><p>Requests wait outside until a ship flies Ready. When the queue grows, the greediest callers are slowed first, so that everyone else still gets in.</p>
@@ -120,7 +122,7 @@
 </section>
 
 <section class="ch" id="glass-falls">
-  <figure class="still" aria-hidden="true"><img src="img/still-05.jpg" width="1200" height="675" alt="" loading="lazy" decoding="async"></figure>
+  <figure class="still" aria-hidden="true"><picture><source srcset="img/still-05.avif" type="image/avif"><img src="img/still-05.jpg" width="1200" height="675" alt="" loading="lazy" decoding="async"></picture></figure>
   <article class="say" data-at="bl" data-a="0.06" data-b="0.50">
     <p class="kick">The glass falls</p>
     <h2>The gull is my pager.</h2><p>Sirocco answers the lamp late, then not at all. Forty seconds of silence and she is NotReady. The gull screams once, with the cause attached.</p>
@@ -132,7 +134,7 @@
 </section>
 
 <section class="ch long" id="the-storm">
-  <figure class="still" aria-hidden="true"><img src="img/still-06.jpg" width="1200" height="675" alt="" loading="lazy" decoding="async"></figure>
+  <figure class="still" aria-hidden="true"><picture><source srcset="img/still-06.avif" type="image/avif"><img src="img/still-06.jpg" width="1200" height="675" alt="" loading="lazy" decoding="async"></picture></figure>
   <article class="say big" data-at="br" data-a="0.05" data-b="0.31">
     <p class="kick">The storm</p>
     <h2>Let her go.</h2><p>You do not save a node. You cut the line. Twelve boxes go down with Sirocco, two from every service, and no service goes dark.</p>
@@ -145,7 +147,7 @@
 </section>
 
 <section class="ch long" id="reconcile">
-  <figure class="still" aria-hidden="true"><img src="img/still-07.jpg" width="1200" height="675" alt="" loading="lazy" decoding="async"></figure>
+  <figure class="still" aria-hidden="true"><picture><source srcset="img/still-07.avif" type="image/avif"><img src="img/still-07.jpg" width="1200" height="675" alt="" loading="lazy" decoding="async"></picture></figure>
   <article class="say" data-at="bl" data-a="0.05" data-b="0.23">
     <p class="kick">Reconcile</p>
     <h2>Twelve boxes short.</h2><p>Thirty-six wanted, twenty-four afloat. Twelve identical boxes come off the rack. Six fit. Six wait, Pending, until two new ships answer the call.</p>
@@ -157,7 +159,7 @@
 </section>
 
 <section class="ch" id="repaint">
-  <figure class="still" aria-hidden="true"><img src="img/still-08.jpg" width="1200" height="675" alt="" loading="lazy" decoding="async"></figure>
+  <figure class="still" aria-hidden="true"><picture><source srcset="img/still-08.avif" type="image/avif"><img src="img/still-08.jpg" width="1200" height="675" alt="" loading="lazy" decoding="async"></picture></figure>
   <article class="say" data-at="br" data-a="0.06" data-b="0.45">
     <p class="kick">Repaint</p>
     <h2>Change the fleet without stopping it.</h2><p>A new livery, one box at a time. One goes on before one comes off, so no row is ever short. Nobody on the water notices.</p>
@@ -171,7 +173,7 @@
 </section>
 
 <section class="ch" id="evening">
-  <figure class="still" aria-hidden="true"><img src="img/still-09.jpg" width="1200" height="675" alt="" loading="lazy" decoding="async"></figure>
+  <figure class="still" aria-hidden="true"><picture><source srcset="img/still-09.avif" type="image/avif"><img src="img/still-09.jpg" width="1200" height="675" alt="" loading="lazy" decoding="async"></picture></figure>
   <article class="say" data-at="bl" data-a="0.05" data-b="0.40">
     <p class="kick">Evening</p>
     <h2>Every box where the ledger says.</h2><p>The board is full, on a different fleet than this morning’s. Nobody was paged twice. The log for the day is short.</p>
@@ -188,7 +190,7 @@
 </section>
 
 <section class="ch last" id="night-lamp">
-  <figure class="still" aria-hidden="true"><img src="img/still-10.jpg" width="1200" height="675" alt="" loading="lazy" decoding="async"></figure>
+  <figure class="still" aria-hidden="true"><picture><source srcset="img/still-10.avif" type="image/avif"><img src="img/still-10.jpg" width="1200" height="675" alt="" loading="lazy" decoding="async"></picture></figure>
   <article class="say" data-at="br" data-a="0.38" data-b="2">
     <p class="kick">Night lamp</p>
     <h2>Hail the harbour.</h2><p>I’m open to SRE, platform and backend roles, and remote product engineering. I’m in India, UTC+5:30.</p><p class="mail"><a id="github" href="https://github.com/wheezyturbo" rel="noopener">github.com/wheezyturbo</a></p><p class="fine">The harbour, its ships and the storm are a story. The jobs and the projects are real.</p>

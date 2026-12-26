@@ -59,7 +59,8 @@ var IT = [];                                                                    
       key: (/^(hills|shore|harbour2)/.test(k) ? 6 : /^town/.test(k) ? 5 : /^[we]\d/.test(k) ? 4 : /^b/.test(k) ? 3 : z < -9 ? 2 : k[0] === 'q' ? 0 : 1) * 1000 + Math.floor((x + 400) / 13) });
   }); IT.sort(function (a, b) { return a.key - b.key || b.r - a.r; });
 })();
-var NI = IT.length;
+var NI = IT.length, N5 = new Float64Array(NI * 5), N1 = new Uint8Array(NI);               // the same as plain numbers, for the loops that go over all of them: x, y, z, r, how much it shows; and 2 = has no cheaper twin, 1 = stands on the wall
+IT.forEach(function (I, i) { N5[i * 5] = I.x; N5[i * 5 + 1] = I.y; N5[i * 5 + 2] = I.z; N5[i * 5 + 3] = I.r; N5[i * 5 + 4] = Math.min(2.4, Math.max(0.6, I.r * 0.5)) * I.keen; N1[i] = I.d === I.f ? 2 : I.wall ? 1 : 0; });
 function Pour(list) { // list: [item, model] pairs
   var i, n = 0, m = 0, g; this.list = list; this.at = new Int32Array(list.length); for (i = 0; i < list.length; i++) { g = list[i][1]; n += g.attributes.position.count; m += g.index.count; }
   this.ps = new Float32Array(n * 3); this.nr = new Int8Array(n * 4); this.cl = new Uint8Array(n * 4); this.mk = new Uint8Array(n * 4); this.ix = new Uint32Array(m); this.a = 0; this.b = 0; this.k = 0; this.mesh = null;
@@ -84,14 +85,14 @@ Pour.prototype.step = function (ms) {
 /* a mesh that is drawn in pieces with one call */
 var CAP = 400; function many(G) { var m = new T.Mesh(G, MAT); m.isBatchedMesh = true; m._multiDrawStarts = new Int32Array(CAP); m._multiDrawCounts = new Int32Array(CAP); m._multiDrawCount = 0; m.matrixAutoUpdate = false; m.frustumCulled = false; m.visible = false; root.add(m); return m; }
 var t0 = Date.now(), tiles = [], WANT = null, OK = new Uint8Array(NI), LA = new Int32Array(NI), LC = new Int32Array(NI), DA = new Int32Array(NI), DC = new Int32Array(NI), FA = new Int32Array(NI), FC = new Int32Array(NI), full = null, cast;
-var light = (function () { var l = IT.map(function (I) { return [I, I.l]; }), i, n = 0, p; for (i = 0; i < NI; i++) if (IT[i].d !== IT[i].l) l.push([IT[i], IT[i].d]); p = new Pour(l); p.step(0); for (i = 0; i < NI; i++) { LA[i] = p.at[i]; LC[i] = IT[i].l.index.count; } for (i = 0; i < NI; i++) { if (IT[i].d !== IT[i].l) DA[i] = p.at[NI + n++]; else DA[i] = LA[i]; DC[i] = IT[i].d.index.count; } return p; })();
- light.mesh.renderOrder = -2; light.mesh.name = 'port light';
+var light = (function () { var l = IT.map(function (I) { return [I, I.l]; }), i, n = 0, p; for (i = 0; i < NI; i++) if (IT[i].d !== IT[i].l) l.push([IT[i], IT[i].d]); p = new Pour(l); p.settle = function () { for (i = 0; i < NI; i++) { LA[i] = p.at[i]; LC[i] = IT[i].l.index.count; } for (i = 0; i < NI; i++) { if (IT[i].d !== IT[i].l) DA[i] = p.at[NI + n++]; else DA[i] = LA[i]; DC[i] = IT[i].d.index.count; } p.done = true; }; return p; })();
+function pourLight(ms) { if (!light.step(ms)) return false; light.settle(); light.mesh.renderOrder = -2; light.mesh.name = 'port light'; shades(); return true; }
 /* the light twins stand in for everything in the shadow pass (layer 1 only: the lens never sees them) */
-(function () { var g = new T.BufferGeometry(); g.setAttribute('position', light.geo.attributes.position); g.setIndex(light.geo.index); cast = many(g); cast.layers.set(1); cast.name = 'port shadow'; })();
+function shades() { var g = new T.BufferGeometry(); g.setAttribute('position', light.geo.attributes.position); g.setIndex(light.geo.index); cast = many(g); cast.layers.set(1); cast.name = 'port shadow'; }
 /* ---------- the ground: hand-laid slabs, setts on the road, drains' damp, puddles that fill with the rain, and one baked picture of what stands on it ---------- */
 var ground = (function () {
   var g = new T.PlaneGeometry(488, 86, 1, 1).rotateX(-Math.PI / 2).translate(0, QY, -43.02), n = g.attributes.position.count, C = new Uint8Array(n * 4), K4 = new Uint8Array(n * 4), i; for (i = 0; i < n; i++) { C[i * 4] = 152; C[i * 4 + 1] = 145; C[i * 4 + 2] = 133; C[i * 4 + 3] = 255; K4[i * 4 + 1] = 222; } g.setAttribute('color', new T.BufferAttribute(C, 4, true)); g.setAttribute('aMask', new T.BufferAttribute(K4, 4, true)); g.deleteAttribute('uv');
-  var mat = H.mat({ DET: '0.20', BUMP: '0.04', BRUSH: '0.25', FRAG_HEAD: 'uniform sampler2D uGao; float h1(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13 + p.y * 3.7); }',
+  var mat = H.mat({ FOGPIX: 1, DET: '0.20', BUMP: '0.04', BRUSH: '0.25', FRAG_HEAD: 'uniform sampler2D uGao; float h1(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13 + p.y * 3.7); }',
     FRAG_BODY: H.SOFT + '{ vec2 g = vW.xz; vec2 fw = fwidth(g); float px = max(fw.x, fw.y); float road = step(abs(g.y + 38.5), 3.5), walk = step(g.y, -42.0); vec2 sz = road > 0.5 ? vec2(1.35, 0.86) : walk > 0.5 ? vec2(2.3, 1.7) : vec2(5.4, 3.6);'
       + ' float row = floor(g.y / sz.y), X = g.x / sz.x + h1(vec2(row + 90.0, 3.0)), col = floor(X), fx = X - col, sy = fract(g.y / sz.y), ex = min(fx, 1.0 - fx) * sz.x, ey = min(sy, 1.0 - sy) * sz.y; float id = h1(vec2(col + 311.0, row + 97.0)), id2 = fract(id * 17.31), e = -log(exp(-9.0 * ex) + exp(-9.0 * ey)) / 9.0;'
       + ' float k1 = clamp(0.14 / px, 0.0, 1.0), jt = (1.0 - smoothstep(0.035, 0.085 + px, e)) * k1, rim = (1.0 - smoothstep(0.10, 0.34, e)) * clamp(0.3 / px - 0.5, 0.0, 1.0);'
@@ -104,12 +105,13 @@ var ground = (function () {
   var m = new T.Mesh(g, mat); m.matrixAutoUpdate = false; root.add(m); return m;
 })();
 function setAO(t) { t.wrapS = t.wrapT = T.ClampToEdgeWrapping; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; gU.uGao.value = t; }
-if (typeof document !== 'undefined' && document.createElement && typeof Image !== 'undefined') new T.TextureLoader().load('img/ground-ao.jpg', setAO);
+if (typeof document !== 'undefined' && document.createElement && typeof Image !== 'undefined') H.aoCame = new Promise(function (ok) { new T.TextureLoader().load('img/ground-ao.jpg', function (t) { setAO(t); ok(); }, undefined, ok); });           // the page waits for it a moment, so that the shade doesn't arrive after the picture
 /* ---------- things that move, a little ---------- */
-function one(n, x, y, z, cast) { var m = H.mesh(M[n], MAT, cast); m.position.set(x, y, z); return m; }
+var LONE = MAT.clone(); LONE.uniforms = MAT.uniforms; H.mats.push(LONE);          // the same paint for single models: three looks its program up again whenever one paint goes from a store to a single mesh
+function one(n, x, y, z, cast) { var m = H.mesh(M[n], LONE, cast); m.position.set(x, y, z); return m; }
 H.ram = one('ram', -107, QY + 7.6, CZ - 0.2);
 var hammer = one('hammer', -125, QY + 4.9, CZ - 0.2), bell = one('bell', -116, QY + 6.9, CZ - 2.5), hook = one('hook', -150, QY + 11.7, -11.8), lens = one('lens', TX, QY + 40.3, TZ, false);
-H.lever = (function () { var G = new T.Group(), A = new T.Mesh(M.lever_base, MAT), B = new T.Mesh(M.lever_arm, MAT); A.layers.enable(1); B.layers.enable(1); B.position.y = 1.75; G.add(A, B); G.position.set(-20.25, QY, -7.85); G.rotation.y = 0.93; G.scale.setScalar(0.85); B.rotation.z = 0.18; H.scene.add(G); G.userData.arm = B; return G; })();
+H.lever = (function () { var G = new T.Group(), A = new T.Mesh(M.lever_base, LONE), B = new T.Mesh(M.lever_arm, LONE); A.layers.enable(1); B.layers.enable(1); B.position.y = 1.75; G.add(A, B); G.position.set(-20.25, QY, -7.85); G.rotation.y = 0.93; G.scale.setScalar(0.85); B.rotation.z = 0.18; H.scene.add(G); G.userData.arm = B; return G; })();
 /* a swallow-tailed pennant on the pole by the tower */
 var flag = (function () {
   var nx = 10, ny = 4, p = [], c = [], k = [], ix = [], i, j; for (j = 0; j <= ny; j++) for (i = 0; i <= nx; i++) { var f = i / nx, w = 1.5 * (1 - 0.32 * f); p.push(f * 2.9 - (j === 2 ? 0.55 * Math.max(0, f - 0.8) * 5 : 0) , (j / ny - 0.5) * w, 0); var a = i >= 4 && i <= 6 ? [226, 215, 190] : [150, 56, 44]; c.push(a[0], a[1], a[2], 255); k.push(0, 235, 0, 0); }
@@ -138,13 +140,14 @@ function plan(ms) {
     near.fill(1e9); best.fill(0); var far = q > 1 ? 1 : /dawn|evening|lantern/.test(S[si].id) ? [3.4, 2.5][q] : [1.7, 1.25][q];                    /* these look down the whole length of the port */ var asp = tl ? 0.46 : 1.78, N = S[si].on ? 9 : 4, o = (si * 2 + tl) * NI;
     for (j = 0; j < N; j++) {
       var uj = lerp(S[si].a, S[si].b, j / (N - 1) * 0.999); H.lensAt(uj, si, !!tl, asp, 0, 0, 0); if (S[si].on === 1) C.p.x += H.walkAt(uj) - H.jx();          /* these shots go with Joel: plan them for where Joel will be, not for where Joel is now */ var th = Math.tan(C.f * Math.PI / 360), cone = Math.cos(Math.atan(th * Math.sqrt(1 + asp * asp)) + 0.05), sone = Math.sqrt(1 - cone * cone); cd.set(-Math.sin(C.yaw) * Math.cos(C.pitch), Math.sin(C.pitch), -Math.cos(C.yaw) * Math.cos(C.pitch));
+      var px0 = C.p.x, py0 = C.p.y, pz0 = C.p.z, cx = cd.x, cy = cd.y, cz = cd.z, CD = C.d, dof = S[si].dof * (tl || q > 2 ? 0.45 : 1), skip = pz0 < 0.2 ? 1 : 2;
       for (i = 0; i < NI; i++) {
-        var I = IT[i], x = I.x - C.p.x, y = I.y - C.p.y, z = I.z - C.p.z, l2 = x * x + y * y + z * z, d = Math.max(1, Math.sqrt(l2) - I.r); if (d < near[i]) near[i] = d; if (I.d === I.f || I.wall && C.p.z < 0.2) continue;
-        var ax = x * cd.x + y * cd.y + z * cd.z, off = Math.sqrt(Math.max(0, l2 - ax * ax)) * cone - ax * sone; if (off > I.r) continue;                  // outside the cone of the lens
-        var ppu = 450 / (Math.max(d, 2) * th), c = Math.min(1, Math.abs(1 - C.d / Math.max(d, 2)) * S[si].dof * (tl || q > 2 ? 0.45 : 1)), v = ppu / (1 + Math.max(0, c - 0.18) * 9) * Math.min(2.4, Math.max(0.6, I.r * 0.5)) * I.keen * (d < 10 ? 1.7 : 1); if (v > best[i]) best[i] = v;
+        var Ir = N5[i * 5 + 3], x = N5[i * 5] - px0, y = N5[i * 5 + 1] - py0, z = N5[i * 5 + 2] - pz0, l2 = x * x + y * y + z * z, d = Math.max(1, Math.sqrt(l2) - Ir); if (d < near[i]) near[i] = d; if (N1[i] >= skip) continue;
+        var ax = x * cx + y * cy + z * cz, off = Math.sqrt(Math.max(0, l2 - ax * ax)) * cone - ax * sone; if (off > Ir) continue;                  // outside the cone of the lens
+        var ppu = 450 / (Math.max(d, 2) * th), c = Math.min(1, Math.abs(1 - CD / Math.max(d, 2)) * dof), v = ppu / (1 + Math.max(0, c - 0.18) * 9) * N5[i * 5 + 4] * (d < 10 ? 1.7 : 1); if (v > best[i]) best[i] = v;
       }
     }
-    th = Math.tan((tl ? S[si].t : S[si].w)[0][6] * Math.PI / 360); for (i = 0; i < NI; i++) { var px = IT[i].r * 450 / (near[i] * th); w[o + i] = (IT[i].l !== IT[i].f && (IT[i].town ? !POOR[q].test(S[si].id) && px > 6 : best[i] > SHARP[q]) ? 2 : px < TINY[q] * far ? 0 : best[i] < DIM[q] * far || IT[i].town && DIMT[q].test(S[si].id) ? 3 : 1) + (IT[i].cast && px > NOSHADE[q] ? 4 : 0); if ((w[o + i] & 3) === 2) FC[i] = IT[i].f.index.count; }
+    th = Math.tan((tl ? S[si].t : S[si].w)[0][6] * Math.PI / 360); var poor = POOR[q].test(S[si].id), dimt = DIMT[q].test(S[si].id); for (i = 0; i < NI; i++) { var I = IT[i], px = I.r * 450 / (near[i] * th), k = I.l !== I.f && (I.town ? !poor && px > 6 : best[i] > SHARP[q]) ? 2 : px < TINY[q] * far ? 0 : best[i] < DIM[q] * far || I.town && dimt ? 3 : 1; w[o + i] = k + (I.cast && px > NOSHADE[q] ? 4 : 0); if (k === 2) FC[i] = I.f.index.count; }
   } }
   C.p.copy(keep[0]); C.s.copy(keep[1]); C.f = keep[2]; C.d = keep[3]; C.yaw = keep[4]; C.pitch = keep[5]; if (more) return; WANT = w; PL = null; for (i = 0; i < NI; i++) if (FC[i]) any.push([IT[i], IT[i].f]); full = new Pour(any); for (i = 0, j = 0; i < NI; i++) if (FC[i]) FA[i] = j++;
 }
@@ -171,7 +174,7 @@ function see(u) {
   j = pick(light.mesh, LA, LC, 0, o, 1); if (o >= 0) pick(light.mesh, DA, DC, j, o, 3); if (H.q.tier < 2) pick(cast, DA, DC, 0, o, 4); else pick(cast, LA, LC, 0, o, 4); if (full && full.mesh) pick(full.mesh, FA, FC, 0, o, 2);
 }
 /* the full models are poured when the film's shots are known: call prepare(ms) before the cover lifts until it answers true; the first picture does what is left */
-function prepare(ms) { if (!H.SHOTS || !H.lensAt) return false; if (!WANT) { plan(ms); if (ms) return false; } if (!full.done && full.step(ms || 0)) { full.done = true; for (var i = 0; i < NI; i++) if (FC[i]) FA[i] = full.at[FA[i]]; if (full.mesh) { full.mesh.renderOrder = -3; full.mesh.name = 'port full'; } } return !!full.done; }
+function prepare(ms) { if (!light.done && !pourLight(ms || 0)) return false; if (!H.SHOTS || !H.lensAt) return false; if (!WANT) { plan(ms); if (ms) return false; } if (!full.done && full.step(ms || 0)) { full.done = true; for (var i = 0; i < NI; i++) if (FC[i]) FA[i] = full.at[FA[i]]; if (full.mesh) { full.mesh.renderOrder = -3; full.mesh.name = 'port full'; } } return !!full.done; }
 var lerp = H.lerp; H.dbgIT = IT; H.dbgW = function () { return WANT; };
 function close(m, r) { var dx = m.position.x - cp.x, dy = m.position.y - cp.y, dz = m.position.z - cp.z; return dx * dx + dy * dy + dz * dz < r * r; }
 var P = H.port = {
@@ -199,5 +202,5 @@ var P = H.port = {
     { name: 'evening corner', line: [[168, -11.3], [214, -11.8]] }
   ]
 };
-P.update(0, 0); P.ms = Date.now() - t0;
+P.ms = Date.now() - t0;
 })();

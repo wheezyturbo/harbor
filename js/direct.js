@@ -151,7 +151,9 @@ H.draw = function (R, u, t, dt, o) {
   H.uLens = u; var n = H.updateFleet(uw, t, dt, A, storm, !!o.still); H.stage(u, i, t, dt, o.px || 0, o.py || 0, A, storm, !!o.still); H.fleetEnd(); H.weather(u, t, storm, C.dir, C.right, c);
   var spin = o.spin === undefined ? t * 0.42 : o.spin, N = U.uNight.value, bk = N * 0.34 + storm * 0.25; H.beam.rotation.y = spin; H.beam.material.uniforms.uO.value = Math.min(0.4, bk); H.beam.visible = bk > 0.02 && S.id !== 'gallery'; U.uBeam.value.set(Math.cos(spin), -sin(spin), sat(N * 1.2 + storm - 0.3) * (near ? 0.35 : 1), 0);
   H.port.update(u, t); if (o.pass !== undefined) H.passBox(o.pass, o.next, o.asp, o.more); else passer.visible = false;
-  foc.copy(C.s); if (S.r > 40) foc.addScaledVector(C.dir, S.r * 0.15); H.shadowPass(R, foc, S.r); U.uFocus.value.set(C.d, H.q.post ? ((o.tall && S.dofT) || S.dof) * 0.17 : 0, 0);
+  foc.copy(C.s); if (S.r > 40) foc.addScaledVector(C.dir, S.r * 0.15); 
+  if (H.sky) H.sky.position.copy(c.position); H.scene.matrixWorldAutoUpdate = false; H.scene.updateMatrixWorld();          // everything stands: once for all the passes, not once in each
+  H.shadowPass(R, foc, S.r); U.uFocus.value.set(C.d, H.q.post ? ((o.tall && S.dofT) || S.dof) * 0.17 : 0, 0);
   H.reflectPass(R); H.shot(R); return n;
 };
 H.resetClock = function () { shakeT = -9; shot = -1; };
