@@ -106,17 +106,20 @@ var bPan = bakeMat([
   /* long strokes of a dry brush, high up */
   '  float ws = 0.0; if (el < 1.0 && el > 0.12) for (int i = 0; i < 11; i++) { vec2 r = h22(vec2(float(i) * 4.1 + 0.7, uS + 5.0)), q = h22(vec2(float(i) * 2.3 + 8.0, uS)); float dx = az - (float(i) + r.x) * 0.5712; dx -= 6.2831853 * floor(dx / 6.2831853 + 0.5); dx *= cos(el); float yc = 0.24 + 0.62 * r.y, L = 0.22 + 0.34 * q.x, tl2 = 0.10 + 0.16 * (q.y - 0.3), s = dx / L; if (abs(s) > 1.0) continue; float n = el - yc - dx * tl2 - 0.10 * dx * dx + (n3(vec3(dx * 5.0, float(i), uS)) - 0.5) * 0.05; if (abs(n) > 0.075) continue; float th = 0.042 * (1.0 - s * s) * (0.35 + q.y) * (1.0 + 0.4 * s); float br = n3(vec3(dx * 3.0, n * 120.0, float(i) + uS)) * 0.7 + n3(vec3(dx * 7.0, n * 260.0, float(i))) * 0.3; ws = max(ws, smoothstep(0.28, 0.72, br + 0.30 - 0.66 * abs(n) / max(th, 0.002)) * (1.0 - smoothstep(0.35, 1.0, abs(s))) * (0.55 + 0.45 * q.x)); }',
   '  o.b = ws * (1.0 - 0.7 * st); gl_FragColor = enc(vec4(o.r, o.g, o.b, 0.5 + o.a * 10.0)); }'].join('\n'), panU);
-var rtWat = null, rtCot = null, rtPan = null, panKey = '', cotU = { value: null };
+var rtWat = null, rtCot = null, rtPan = null, pans = {}, panKey = '', cotU = { value: null };
 function paint(R, m, r) { var o = R.getRenderTarget(), ac = R.autoClear; bq.material = m; R.autoClear = false; R.setRenderTarget(r); R.render(bs, bc); R.setRenderTarget(o); R.autoClear = ac; }
 /* H.clouds = { cover, tall, size, storm, seed, lx, ly, lz, id } is set by light.js; the picture is repainted only when its id changes, which happens at a cut */
 H.clouds = { id: 'day', cover: 0.5, tall: 1.2, size: 1, storm: 0, seed: 3, lx: 0.5, ly: 0.6, lz: 0.6 };
 H.seaBake = function (R) {
-  var C = H.clouds, q = H.q.sky || [1024, 1024, 1536, 2048][H.q.tier];
   if (!rtWat) { rtWat = rt(512, 512, true); rtCot = rt(512, 512, true); paint(R, bWat, rtWat); paint(R, bCot, rtCot); seaU.uWat.value = rtWat.texture; rtWat.texture.anisotropy = 4; cotU.value = rtCot.texture; gwU.uWat.value = rtWat.texture; gwU.uCot.value = rtCot.texture; }
-  if (panKey !== C.id + q) { panKey = C.id + q; if (!rtPan || rtPan.width !== q) { if (rtPan) rtPan.dispose(); rtPan = rt(q, q / 4, false); } var st = H.q.tier < 2 ? 3 : 5; if (bPan.defines.KIDS !== st) { bPan.defines.KIDS = st; bPan.needsUpdate = true; } panU.uL.value.set(C.lx, C.ly, C.lz).normalize(); panU.uC.value.set(C.cover, C.tall, C.size, C.storm); panU.uS.value = C.seed; paint(R, bPan, rtPan); skyU.uPano.value = rtPan.texture; }
+  var C = H.clouds, q = H.q.sky || [1024, 1024, 1536, 2048][H.q.tier]; if (panKey === C.id + q) return; panKey = C.id + q; rtPan = pans[panKey];
+  if (!rtPan) { rtPan = pans[panKey] = rt(q, q / 4, false); var st = H.q.tier < 2 ? 3 : 5; if (bPan.defines.KIDS !== st) { bPan.defines.KIDS = st; bPan.needsUpdate = true; } panU.uL.value.set(C.lx, C.ly, C.lz).normalize(); panU.uC.value.set(C.cover, C.tall, C.size, C.storm); panU.uS.value = C.seed; paint(R, bPan, rtPan); }
+  skyU.uPano.value = rtPan.texture;
 };
+/* one job for each sky of the day: painted once and kept (about 2 MB each on a phone), so that no cut has to wait for its clouds */
+H.skies = function (R) { return H.DAY.map(function (d, n) { return function () { H.light(n + 0.001); H.seaBake(R); }; }); };
 bPan.defines = { KIDS: 5 }; H.bakes = function () { bPan.defines.KIDS = H.q.tier < 2 ? 3 : 5; return [bWat, bCot, bPan]; };
-H.seaDrop = function () { [rtWat, rtCot, rtPan, rtRef].forEach(function (r) { if (r) r.dispose(); }); rtWat = rtCot = rtPan = rtRef = null; panKey = ''; };   // after a lost context
+H.seaDrop = function () { [rtWat, rtCot, rtRef].concat(Object.keys(pans).map(function (k) { return pans[k]; })).forEach(function (r) { if (r) r.dispose(); }); rtWat = rtCot = rtPan = rtRef = null; pans = {}; panKey = ''; };   // after a lost context
 
 /* ---------- the shape of the sea: four sharpened swells, the same sum here and in the shader ---------- */
 var W4 = [[0.0375, 0.0650, 0.80, 0.50], [-0.0420, 0.1130, 1.05, 0.42], [0.1680, 0.1260, 1.45, 0.20], [-0.2600, 0.2600, 1.95, 0.09]];
@@ -197,14 +200,18 @@ var seaMesh = H.seaMesh = (function () { var nx = [44, 56, 80, 96][H.q.tier], ny
 /* ---------- the mirror picture. Things that should show in the water sit on layer 2 ---------- */
 var rtRef = null, mc = new T.PerspectiveCamera(), Sm = new T.Matrix4().makeScale(1, -1, 1), Fm = new T.Matrix4().makeScale(-1, 1, 1), Bm = new T.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1), pl = new T.Plane(), nM = new T.Matrix3(), v4 = new T.Vector4(), q4 = new T.Vector4(), _d = new T.Vector3(), tick = 0;
 mc.matrixAutoUpdate = false; mc.matrixWorldAutoUpdate = false; mc.layers.set(2); H.noMirror = false;
+H.mirrorTarget = function () {
+  var as = H.camera.aspect, w = Math.round(Math.sqrt((H.q.tier > 2 ? 300000 : 190000) * as) / 8) * 8, h = Math.round(w / as);
+  if (!rtRef || rtRef.width !== w || rtRef.height !== h) { if (rtRef) rtRef.dispose(); rtRef = new T.WebGLRenderTarget(w, h, { generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter }); }
+  return rtRef;
+};
 H.reflectPass = function (R) {
   var cam = H.camera, q = H.q; H.seaBake(R);
   var tp = q.tier < 2 ? 1 : q.taps; if (seaMat.defines.TIER !== q.tier || seaMat.defines.TAPS !== tp) { seaMat.defines.TIER = q.tier; seaMat.defines.TAPS = tp; seaMat.needsUpdate = true; }
   cam.updateMatrixWorld(); cam.getWorldDirection(_d); var hgt = Math.max(1, cam.position.y); seaU.uFan.value.set(cam.position.x, cam.position.z, Math.atan2(_d.z, _d.x), Math.max(0.8, hgt * 0.35)); sky.position.copy(cam.position);
   var on = q.refl && !H.noMirror ? 1 - smooth(0.35, 0.7, U.uStorm.value) : 0; seaU.uRefK.value = on; if (on < 0.01 || cam.position.y < 0.3) { seaU.uRefK.value = 0; return; }
   if (q.tier === 2 && rtRef && !H.mirrorNow && (tick++ & 1)) return; H.mirrorNow = false;                                                                   // every second frame on the phone: uRefM remembers where it was taken from
-  var as = cam.aspect, w = Math.round(Math.sqrt((q.tier > 2 ? 300000 : 190000) * as) / 8) * 8, h = Math.round(w / as);
-  if (!rtRef || rtRef.width !== w || rtRef.height !== h) { if (rtRef) rtRef.dispose(); rtRef = new T.WebGLRenderTarget(w, h, { generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter }); }
+  H.mirrorTarget();
   mc.matrixWorldInverse.copy(cam.matrixWorldInverse).multiply(Sm).premultiply(Fm); mc.matrixWorld.copy(mc.matrixWorldInverse).invert(); mc.projectionMatrix.copy(cam.projectionMatrix); var e = mc.projectionMatrix.elements; e[8] = -e[8]; mc.near = cam.near; mc.far = cam.far;
   seaU.uRefM.value.copy(Bm).multiply(mc.projectionMatrix).multiply(mc.matrixWorldInverse);
   /* cut everything below the waterline: the near plane is laid along the water */

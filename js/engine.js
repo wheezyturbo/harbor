@@ -88,9 +88,9 @@ function create(o) {
   var ms = [], bad = 0, good = 0, back = 1, skip = 20, tuning = null, tries = 0, crawl = 0, stall = 0, SLOW = 75;
   function judge(d) {
     if (o.fixed || (covered && !tuning)) return; if (skip > 0) { skip--; return; } ms.push(d); var need = d > 150 ? (tuning ? 3 : 9) : tuning ? 9 : 60; if (ms.length < need) return; ms.sort(function (a, b) { return a - b; }); var mid = ms[ms.length >> 1]; S.ms = mid; ms.length = 0;
-    if (tuning) { if (mid > 21 && level < levels.length - 1 && ++tries < 5) { want(lower(level, mid > 38 ? 2 : 1)); return; } var f = tuning; tuning = null; if (tries) back = 0; f(mid <= SLOW); return; }
+    if (tuning) { if (mid > 21 && level < levels.length - 1 && ++tries < 5) { want(lower(level, mid > 38 ? 2 : 1)); return; } var f = tuning; tuning = null; f(mid <= SLOW); return; }
     if (mid > SLOW && level === levels.length - 1) { if (++crawl > 2 && o.onSlow) { crawl = 0; o.onSlow(); return; } } else crawl = 0;
-    if (mid > 21) { good = 0; if (++bad >= (mid > 26 ? 1 : 2) && level < levels.length - 1) { bad = 0; want(lower(level, mid > 38 ? 2 : 1)); } } else { bad = 0; if (mid < 18 && ++good > 20 && back && level > 0) { good = 0; back = 0; want(higher(level)); } }         // one try at going back up, then it stays
+    if (mid > 21) { good = 0; if (++bad >= (mid > 26 ? 1 : 2) && level < levels.length - 1) { bad = 0; want(lower(level, mid > 38 ? 2 : 1)); } } else { bad = 0; if (mid < 18 && ++good > 6 && back && level > 0) { good = 0; back = 0; want(higher(level)); } }         // one try at going back up, then it stays
   }
   var next = -1; function want(l) { next = l; tier = true; }
   function settle() { // everything that may reallocate the canvas or move the page's measures waits for this

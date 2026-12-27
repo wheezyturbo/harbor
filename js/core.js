@@ -200,10 +200,39 @@ H.mat = function (defs, extra, opt) {
 };
 H.mats = [];
 H.remat = function () { while (H.brush()); H.mats.forEach(function (m) { if (m.defines.TAPS !== H.q.taps || m.defines.TIER !== H.q.tier) { m.defines.TAPS = H.q.taps; m.defines.TIER = H.q.tier; m.needsUpdate = true; } }); };
-/* every shader the film will use, compiled before the cover lifts, so that no cut has to wait for one. Answers a promise. Call it after the last file has run and the signs are painted */
-H.warm = function (R) {
-  var swap = [], more = [pBlur, pSoft, pGlow, pOut], ready = [R.compileAsync ? R.compileAsync(scene, camera) : R.compile(scene, camera)]; scene.traverse(function (m) { if (m.isMesh && m.layers.isEnabled(1)) { swap.push(m, m.material); m.material = m.userData.shMat || (m.isInstancedMesh ? shMatI : m.isBatchedMesh ? shMatB : shMat); } });
-  ready.push(R.compileAsync ? R.compileAsync(scene, camera) : R.compile(scene, camera)); for (var i = 0; i < swap.length; i += 2) swap[i].material = swap[i + 1]; (H.q.post ? more : []).concat(H.bakes ? H.bakes() : []).forEach(function (m) { quad.material = m; ready.push(R.compileAsync ? R.compileAsync(qs, qc) : R.compile(qs, qc)); }); return Promise.all(ready);
+/* everything the film will ever use is made ready behind the opening picture, so that no cut and no first touch of the page has to wait for it: programs, buffers, textures, skies.
+   A phone's driver finishes a program only when it is first drawn with, into the kind of picture it will be used for, so each mesh is really drawn once into each of them, and then every shot of the film once.
+   Little by little: the chip has the page to scroll meanwhile. beat() waits for the next picture of the page */
+function beat() { return new Promise(function (ok) { var done = false, f = function () { if (!done) { done = true; ok(); } }; if (window.requestAnimationFrame) window.requestAnimationFrame(f); setTimeout(f, 50); }); }
+function each(list, some, fn, till) { var i = 0; return new Promise(function (ok, no) { (function on() { try { var t0 = performance.now(); for (var k = 0; k < some && i < list.length && performance.now() - t0 < 6; k++) fn(list[i++]); } catch (e) { no(e); return; } if (i < list.length && !(till && performance.now() > till)) beat().then(on); else ok(); })(); }); }
+function shadowMat(m) { return m.userData.shMat || (m.isInstancedMesh ? shMatI : m.isBatchedMesh ? shMatB : shMat); }
+/* the programs. three.js would ask after each one's health, and every question stops the page until the chip answers: only on a test (?hud) */
+H.warm = function (R, ask) {
+  var jobs = [], seen = {}, progs = []; R.debug.checkShaderErrors = !!ask;
+  function kind(m, mat) { var g = m.geometry.attributes, k = mat.uuid + (m.isInstancedMesh ? 'i' + (m.instanceColor ? 'c' : '') : m.isBatchedMesh ? 'b' : '') + (g.color ? g.color.itemSize : 0); if (seen[k]) return false; seen[k] = 1; return true; }
+  function make(m, mat, cam, sc) { var was = m.material; m.material = mat; try { R.compile(m, cam, sc); } finally { m.material = was; } var p = R.properties.get(mat).currentProgram; if (p && progs.indexOf(p) < 0) progs.push(p); }
+  scene.traverse(function (m) { if (!m.isMesh) return; if ((m.layers.mask & 5) && kind(m, m.material)) jobs.push([m, m.material, camera, scene]); if (m.layers.isEnabled(1) && kind(m, shadowMat(m))) jobs.push([m, shadowMat(m), camera, scene]); });
+  (H.q.post ? [pBlur, pSoft, pGlow, pOut] : []).concat(H.bakes ? H.bakes() : []).forEach(function (mat) { jobs.push([quad, mat, qc, qs]); });
+  return each(jobs, 3, function (j) { make(j[0], j[1], j[2], j[3]); }).then(function () { return new Promise(function (ok) { var t0 = performance.now(); (function look() { progs = progs.filter(function (p) { return !p.isReady(); }); if (progs.length && performance.now() - t0 < 20000) setTimeout(look, 16); else ok(); })(); }); });
+};
+/* the rehearsal. draw(shot) draws the start of a shot the way the film does */
+H.rehearse = function (R, draw) {
+  var till = performance.now() + 7000 /* a machine that can't finish by then won't hold the film either: it goes on without */, M = [], tex = [], had = {}, alone = new T.Scene(); alone.matrixWorldAutoUpdate = false; scene.updateMatrixWorld();
+  scene.traverse(function (m) { if (!m.isMesh || m.isBatchedMesh) return; M.push(m); var u = m.material.uniforms, k, v; for (k in u) { v = u[k].value; if (v && v.isDataTexture && !had[v.uuid]) { had[v.uuid] = 1; tex.push(v); } else if (v && v.isCanvasTexture && !had[v.uuid]) { had[v.uuid] = 1; tex.push(v); } } });
+  var refl = H.mirrorTarget && H.q.refl ? H.mirrorTarget() : null, kinds = {};
+  function one(m) {
+    var hold = [m.visible, m.frustumCulled, m.count, m.material, m.geometry, m.parent, m.layers.mask], ac = R.autoClear, kids = m.children, sh = U.uSh.value, rf = H.seaU && H.seaU.uRef.value; m.visible = true; m.frustumCulled = false; m.children = []; if (m.isInstancedMesh && !m.count) m.count = 1; alone.children = [m]; R.autoClear = false;
+    try {
+      if (hold[6] & 1) { R.setRenderTarget(H.q.post ? filmTargets(R) : null); R.render(alone, camera); }
+      if (refl && hold[6] & 4) { if (H.seaU) H.seaU.uRef.value = null; m.layers.mask = 1; R.setRenderTarget(refl); R.render(alone, camera); }
+      if (hold[6] & 2) { m.material = shadowMat(m); if (m.userData.shGeo) m.geometry = m.userData.shGeo; m.layers.mask = 1; U.uSh.value = null; R.setRenderTarget(shadowTarget()); R.render(alone, camera); }
+    } finally { m.visible = hold[0]; m.frustumCulled = hold[1]; if (m.isInstancedMesh) m.count = hold[2]; m.material = hold[3]; m.geometry = hold[4]; m.children = kids; m.layers.mask = hold[6]; alone.children = []; U.uSh.value = sh; if (H.seaU) H.seaU.uRef.value = rf; R.setRenderTarget(null); R.autoClear = ac; }
+  }
+  /* only a corner of 16 points is painted: what takes time the first time is everything before the points */
+  function corner(on) { [shRT, rtA, rtB, rtC, rtD, refl].forEach(function (t) { if (t) { t.scissorTest = on; if (on) t.scissor.set(0, 0, 16, 16); else t.scissor.set(0, 0, t.width, t.height); } }); R.setRenderTarget(null); R.setScissor(0, 0, on ? 16 : 1e5, on ? 16 : 1e5); R.setScissorTest(on); }
+  /* a paint that has not been drawn with yet is a slow first draw: two of those to a picture, the others as they come */
+  if (shadowTarget()) { R.setRenderTarget(shRT); R.clear(); R.setRenderTarget(null); } if (H.q.post) filmTargets(R); corner(true); var fresh = [], known = []; M.forEach(function (m) { var k = m.material.uuid + (m.isInstancedMesh ? 'i' : ''); if (kinds[k]) known.push(m); else { kinds[k] = 1; fresh.push(m); } });
+  return each(tex, 3, function (t) { R.initTexture(t); }).then(function () { return H.skies ? each(H.skies(R), 2, function (f) { f(); }, till) : 0; }).then(function () { return each(fresh, 2, one, till); }).then(function () { return each(known, 14, one, till); }).then(function () { return each(H.SHOTS.map(function (_, i) { return i; }), 2, draw, till); }).then(function () { corner(false); }, function (e) { corner(false); throw e; });
 };
 H.MAT = H.mat(); H.MAT2 = H.mat({}, {}, { side: T.DoubleSide }); H.CLOTH = H.mat({ CLOTH: 1, DET: '1.6', BUMP: '0.8' });
 
@@ -242,9 +271,10 @@ var nsw = 0, _c1 = new T.Vector3(); function dress(m) {
   if (m.userData.nc !== undefined) { m.userData.n = m.count; m.count = m.userData.nc; if (!m.count) m.layers.disable(1); }
   if (H.casts && !m.isInstancedMesh && !m.isBatchedMesh && m.geometry.boundingSphere) { var b = m.geometry.boundingSphere, e = m.matrixWorld.elements; _c1.copy(b.center).applyMatrix4(m.matrixWorld); if (!H.casts(_c1.x, _c1.y, _c1.z, b.radius * Math.sqrt(e[0] * e[0] + e[1] * e[1] + e[2] * e[2]) + 0.3)) m.layers.disable(1); }
 }
+function shadowTarget() { var n = H.q.shadow; if (n && (!shRT || shRT.width !== n)) { if (shRT) shRT.dispose(); var dt = new T.DepthTexture(n, n, T.UnsignedIntType); dt.compareFunction = T.LessEqualCompare; dt.minFilter = dt.magFilter = T.LinearFilter; shRT = new T.WebGLRenderTarget(n, n, { depthTexture: dt, generateMipmaps: false }); U.uSh.value = dt; U.uShT.value = 1 / n; } return shRT; }
 H.shadowPass = function (renderer, focus, r) {
   var n = H.q.shadow; if (!n) { U.uShK.value = 0; return; }
-  if (!shRT || shRT.width !== n) { if (shRT) shRT.dispose(); var dt = new T.DepthTexture(n, n, T.UnsignedIntType); dt.compareFunction = T.LessEqualCompare; dt.minFilter = dt.magFilter = T.LinearFilter; shRT = new T.WebGLRenderTarget(n, n, { depthTexture: dt, generateMipmaps: false }); U.uSh.value = dt; U.uShT.value = 1 / n; }
+  shadowTarget();
   shD.copy(U.uSun.value).normalize(); if (shD.y < 0.2) { shD.y = 0.2; shD.normalize(); }
   shX.set(shD.z, 0, -shD.x).normalize(); shY.crossVectors(shD, shX); var tx = 2 * r / n, a = Math.round(focus.dot(shX) / tx) * tx, b = Math.round(focus.dot(shY) / tx) * tx, c = focus.dot(shD);
   shC.set(0, 0, 0).addScaledVector(shX, a).addScaledVector(shY, b).addScaledVector(shD, c);
@@ -264,10 +294,14 @@ var pSoft = pass('uniform sampler2D tA; uniform vec2 px; void main(){ vec4 b = t
 var pGlow = pass('uniform sampler2D tA; uniform vec2 px; void main(){ vec3 s = vec3(0.0); float w = 0.0; for (int i = 0; i < 12; i++) { float k = sqrt((float(i) + 0.5) / 12.0), t = float(i) * 2.39996; vec3 c = texture2D(tA, v + vec2(cos(t), sin(t)) * k * px * 22.0).rgb; float l = max(c.r, max(c.g, c.b)); s += c * smoothstep(0.78, 1.0, l) * (1.2 - k); w += 1.2 - k; } gl_FragColor = vec4(s / w, 1.0); }', { tA: { value: null }, px: { value: new T.Vector2() } });
 var pOut = pass('uniform sampler2D tA, tB, tC; uniform vec4 grade; uniform vec3 lift, gain; uniform float uT, uAsp, dof; float h(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); } void main(){ vec4 a = texture2D(tA, v); vec4 b = texture2D(tB, v); float k = smoothstep(0.08, 0.45, max(1.0 - a.a, (b.a - 0.12) * 0.9)) * dof; vec3 c = mix(a.rgb, b.rgb, k); vec3 g = texture2D(tC, v).rgb; c = 1.0 - (1.0 - c) * (1.0 - g * 0.42); float l = dot(c, vec3(0.3, 0.59, 0.11)); c = mix(vec3(l), c, grade.y); c = c * gain + lift * (1.0 - c); c = mix(c, c * c * (3.0 - 2.0 * c), 0.16); vec2 q = (v - 0.5) * vec2(min(uAsp, 1.4), 1.0); c *= 1.0 - grade.w * smoothstep(0.35, 0.95, length(q)); c += (h(gl_FragCoord.xy + fract(uT) * 61.0) - 0.5) * 0.006; gl_FragColor = vec4(c * grade.x, 1.0); }', { tA: { value: null }, tB: { value: null }, tC: { value: null }, grade: F.grade, lift: F.lift, gain: F.gain, uT: U.uTime, uAsp: { value: 1 }, dof: { value: 1 } });
 var _sz = new T.Vector2(), prev = new T.Vector4();
-H.shot = function (renderer) {   // draw the scene to the screen, through the film when there is power for it
-  if (!H.q.post) { U.uFocus.value.z = 0; renderer.setRenderTarget(null); renderer.render(scene, camera); return; }
+function filmTargets(renderer) {
   renderer.getDrawingBufferSize(_sz); var w = _sz.x, h = _sz.y;
   if (!rtA || rtA.width !== w || rtA.height !== h) { [rtA, rtB, rtC, rtD].forEach(function (r) { if (r) r.dispose(); }); rtA = new T.WebGLRenderTarget(w, h, { samples: 4, generateMipmaps: false }); renderer.properties.get(rtA).__ignoreDepthValues = true; rtB = new T.WebGLRenderTarget(w >> 1, h >> 1, { depthBuffer: false }); rtD = new T.WebGLRenderTarget(w >> 1, h >> 1, { depthBuffer: false });  rtC = new T.WebGLRenderTarget(w >> 3, h >> 3, { depthBuffer: false }); }
+  return rtA;
+}
+H.shot = function (renderer) {   // draw the scene to the screen, through the film when there is power for it
+  if (!H.q.post) { U.uFocus.value.z = 0; renderer.setRenderTarget(null); renderer.render(scene, camera); return; }
+  filmTargets(renderer); var w = rtA.width, h = rtA.height;
   renderer.setRenderTarget(rtA); renderer.clear(); renderer.render(scene, camera);
   quad.material = pBlur; pBlur.uniforms.tA.value = rtA.texture; pBlur.uniforms.px.value.set(1 / h * h / w, 1 / h); pBlur.uniforms.rad.value = h * 0.0098; renderer.setRenderTarget(rtB); renderer.render(qs, qc);
   quad.material = pSoft; pSoft.uniforms.tA.value = rtB.texture; pSoft.uniforms.px.value.set(1 / (w >> 1), 1 / (h >> 1)); renderer.setRenderTarget(rtD); renderer.render(qs, qc);
