@@ -18,7 +18,7 @@ Then open http://localhost:8000.
 | `js/load.js`, `js/unpack.js` | the models, fetched and unpacked beside the page |
 | `packs/*.bin` | the models |
 
-Before the film opens, a few frames are timed behind the opening picture and the resolution is set to what the machine can hold. `?tier=0` to `?tier=3` forces a quality level and `?hud` shows the frame time.
+While the film gets ready, a crane loads twelve boxes onto a ship. Each box stands for finished work: files, shader programs, skies, models and a first draw of every shot, handed to the graphics chip in small pieces. A few frames are then timed behind the loading screen, the resolution is set to what the machine can hold, and the screen lifts once the frames run evenly. When `css/style.css` or one of the first scripts changes, raise the `?v=` number on them in `index.html`, so that no browser mixes old and new files. `?tier=0` to `?tier=3` forces a quality level and `?hud` shows the frame time.
 
 With motion switched off, without WebGL 2, or without a graphics chip, the page shows still pictures instead. The Motion button brings the film back.
 

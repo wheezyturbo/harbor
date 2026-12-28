@@ -19,7 +19,7 @@ a:hover{color:var(--straw)}
 #story:focus{outline:0}
 .skip{position:fixed;left:12px;top:-80px;z-index:50;background:var(--paper);color:var(--ink);padding:10px 14px;font:600 15px var(--mono)}
 .skip:focus{top:8px;color:var(--ink)}
-#sea,#tags,.toast,#poster{display:none}
+#sea,#tags,.toast,#poster,#dock{display:none}
 
 /* ---------- top of the page ---------- */
 .bar{position:fixed;inset:0 0 auto 0;z-index:30;display:flex;align-items:center;gap:22px;padding:calc(16px + env(safe-area-inset-top)) clamp(18px,3.4vw,48px) 14px;pointer-events:none;font:500 13px/1 var(--mono);color:var(--paper)}
@@ -73,10 +73,24 @@ main{max-width:860px;margin:0 auto;padding:92px 18px 60px}
 /* ---------- the film ---------- */
 html.film{overscroll-behavior:none;overflow-anchor:none}
 .film #poster,.film #sea,.film #tags{display:block}
-#poster{position:fixed;left:0;top:0;width:100%;height:100%;height:max(100%,var(--stage-h,100%));z-index:1;transition:opacity .9s ease;pointer-events:none}
+#poster{position:fixed;left:0;top:0;width:100%;height:100%;height:max(100%,var(--stage-h,100%));z-index:1;pointer-events:none}
 #poster img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 0}
 .shown #poster{opacity:0}
-.lost #poster{opacity:1;transition:none}
+.lost #poster{opacity:1}
+/* the loading screen. It moves in steps, like a film made picture by picture, so that a busy moment of the chip does not show */
+.loading #dock{display:block;position:fixed;inset:0;z-index:25;background:linear-gradient(#7CBEDB,#CDE6EA 60%);overflow:hidden;will-change:transform}
+#dock .words{position:absolute;inset:62% 0 0;background:#1C6C8C;padding:clamp(30px,5vh,56px) 20px 0;text-align:center}
+.loading.lift #dock{transform:translateY(102%);transition:transform .9s cubic-bezier(.6,0,.3,1);pointer-events:none}
+.loading .staff,.loading .clock,.loading .ledger{visibility:hidden}
+#dock svg{position:absolute;left:50%;bottom:38%;width:min(860px,118vw,116vh);aspect-ratio:64/33;overflow:visible;transform:translateX(-50%)}
+#dock .box{opacity:0;transform:translateY(-64px)} #dock .box.on{opacity:1;transform:none;transition:transform .42s steps(5,end),opacity .01s}
+#dock .hook{transition:transform .3s steps(4,end)}
+#dock .ship,#dock .near{will-change:transform} #dock .ship{animation:bob 2.4s steps(1,end) infinite} #dock .near{animation:drift 1.6s steps(8,end) infinite}
+@keyframes bob{0%,100%{transform:none}25%{transform:translateY(1.5px)}50%{transform:translateY(3px)}75%{transform:translateY(1.5px)}}
+@keyframes drift{to{transform:translateX(80px)}}
+#dock p{margin:0} #dock .boxes{font:800 clamp(1.9rem,5vw,2.8rem)/1 var(--disp);letter-spacing:.01em} #dock .boxes b{color:var(--straw);font-weight:800}
+#dock .late{margin-top:10px;color:var(--dim)}
+#dock button{margin-top:14px;min-height:44px;padding:0 6px;background:none;border:0;color:var(--paper);font:500 16px/1 var(--sans);text-decoration:underline;text-decoration-color:var(--straw);text-underline-offset:5px;cursor:pointer} #dock button:hover{color:var(--straw)}
 #sea{position:fixed;left:0;top:0;width:100%;z-index:0;touch-action:pan-y}
 #tags{position:fixed;inset:0;z-index:4;overflow:hidden;pointer-events:none;opacity:0;transition:opacity .2s} .shown #tags{opacity:1}
 .tag{position:absolute;left:0;top:0;font:600 13px/1 var(--mono);white-space:nowrap;background:var(--paper);color:var(--ink);padding:5px 8px 5px 18px;border-radius:2px;will-change:transform;opacity:0;transition:opacity .25s}
@@ -142,5 +156,5 @@ html.film{overscroll-behavior:none;overflow-anchor:none}
 .film.tall .posts div{padding:6px 0 7px} .film.tall .posts dd{font-size:15px}
 .film.tall .tag{font-size:12px}
 @media (max-width:370px){.film.tall .say,.film.tall .docket{font-size:15px} .film.tall .figs dt{font-size:1.5rem}}
-@media (prefers-reduced-motion:reduce){.film .say>*,.film .docket>*{transform:none}}
-@media print{.bar,.staff,#sea,#tags,.toast,#poster{display:none !important}}
+@media (prefers-reduced-motion:reduce){.film .say>*,.film .docket>*{transform:none} #dock .ship,#dock .near{animation:none} #dock .box.on,#dock .hook,.loading.lift #dock{transition:none}}
+@media print{.bar,.staff,#sea,#tags,.toast,#poster,#dock{display:none !important}}

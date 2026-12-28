@@ -16,15 +16,15 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#14385E">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<script>/* film or pages, wide or tall: decided before anything is drawn. Then the first picture is asked for at once, ahead of the rest, and what the film needs behind it. Readers of the pages load none of this */
+<script>/* film or pages, wide or tall: decided before anything is drawn. Then what the film needs is asked for at once. Readers of the pages load none of this */
 (function(w,d){var h=d.documentElement,m='on';try{m=localStorage.getItem('harbour-motion')||(matchMedia('(prefers-reduced-motion: reduce)').matches?'off':'on')}catch(e){}
-if(m!=='on'||!w.WebGL2RenderingContext||!w.DecompressionStream)return;var k=innerWidth/innerHeight<.9?'tall':'wide';h.classList.add('film',k);
+if(m!=='on'||!w.WebGL2RenderingContext||!w.DecompressionStream)return;var k=innerWidth/innerHeight<.9?'tall':'wide';h.classList.add('film','loading',k);w.setTimeout(function(){if(!w.__harbour)h.classList.remove('film','loading')},20000);
 function ask(u,as,late,cors){var l=d.createElement('link');l.rel='preload';l.as=as;if(cors)l.crossOrigin='anonymous';l.setAttribute('fetchpriority',late?'low':'high');l.href=u;d.head.appendChild(l)}
-ask('img/open-'+k+'.avif','image');['port','joel','fleet'].forEach(function(n){ask('packs/'+n+'.bin','fetch',1,1)});
+['port','joel','fleet'].forEach(function(n){ask('packs/'+n+'.bin','fetch',1,1)});
 ['sea','light','atlas','port','keeper','fleet','direct'].forEach(function(n){ask('js/'+n+'.js','script',1)});ask('img/ground-ao.jpg','image',1,1)})(window,document)</script>
 <link rel="preload" href="fonts/big-shoulders-display-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/ibm-plex-sans-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=5">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"Person","name":"Joel","jobTitle":"Backend and DevOps engineer","sameAs":["https://github.com/wheezyturbo"],"knowsAbout":["Go","Kubernetes","PostgreSQL","Terraform","Argo CD","Prometheus"]}
 </script>
@@ -33,7 +33,19 @@ ask('img/open-'+k+'.avif','image');['port','joel','fleet'].forEach(function(n){a
 <a class="skip" href="#story">Skip to the story</a>
 
 <div id="poster" aria-hidden="true"></div>
-<script>(function(p,c){if(!c.contains('film'))return;var i=new Image(),u='img/open-'+(c.contains('tall')?'tall':'wide');i.alt='';i.setAttribute('fetchpriority','high');i.onerror=function(){i.onerror=null;i.src=u+'.jpg'};i.src=u+'.avif';p.appendChild(i)})(document.getElementById('poster'),document.documentElement.classList)</script>
+<div id="dock" role="progressbar" aria-label="Loading the film" aria-valuemin="0" aria-valuemax="12" aria-valuenow="0">
+  <svg viewBox="0 0 640 330" aria-hidden="true"><path fill="#FFF4DC" d="M500-22a34 34 0 1 1-.1 0z"/>
+    <path fill="#D5E4E8" d="M330 264c-2.76 -34 42.32 -56 46 -22c-3.48 -46 53.36 -76 58 -30c-5.52 -60 84.64 -82 92 -22c-5.04 -44 77.28 -44 84 12c-4.2 -40 64.4 -40 70 22c-3.84 -34 58.88 -34 64 20c-3.12 -26 47.84 -26 52 20z"/><path fill="#FBF4E4" d="M368 264c-2.4 -24 36.8 -36 40 -12c-3.6 -38 55.2 -64 60 -26c-5.4 -44 82.8 -50 90 -6c-4.32 -34 66.24 -34 72 14c-3.6 -28 55.2 -28 60 14c-2.76 -20 42.32 -20 46 16z"/><path fill="#D5E4E8" d="M-330 264c-2.76 -27.2 42.32 -44.8 46 -17c-3.48 -36.8 53.36 -60.8 58 -24c-5.52 -48 84.64 -65.6 92 -17c-5.04 -35.2 77.28 -35.2 84 9c-4.2 -32 64.4 -32 70 17c-3.84 -27.2 58.88 -27.2 64 16c-3.12 -20.8 47.84 -20.8 52 16z"/><path fill="#FBF4E4" d="M-296 264c-2.4 -19.2 36.8 -28.8 40 -9c-3.6 -30.4 55.2 -51.2 60 -20c-5.4 -35.2 82.8 -40 90 -4c-4.32 -27.2 66.24 -27.2 72 11c-3.6 -22.4 55.2 -22.4 60 11c-2.76 -16 42.32 -16 46 12z"/><path fill="#D5E4E8" d="M960 264c-2.76 -34 42.32 -56 46 -22c-3.48 -46 53.36 -76 58 -30c-5.52 -60 84.64 -82 92 -22c-5.04 -44 77.28 -44 84 12c-4.2 -40 64.4 -40 70 22c-3.84 -34 58.88 -34 64 20c-3.12 -26 47.84 -26 52 20z"/><path fill="#FBF4E4" d="M996 264c-2.4 -24 36.8 -36 40 -12c-3.6 -38 55.2 -64 60 -26c-5.4 -44 82.8 -50 90 -6c-4.32 -34 66.24 -34 72 14c-3.6 -28 55.2 -28 60 14c-2.76 -20 42.32 -20 46 16z"/>
+    <path fill="#5BAAC2" d="M-900 262q20 -9 40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0V310H-900z"/>
+    <path fill="#2B6C6B" d="M96 330V84l14-22h12v268zM76 84h470l-14 12H76z"/><path fill="#235857" d="M112 62h10v268h-10z"/><path fill="none" stroke="#2B6C6B" stroke-width="5" d="M116 66L330 88M116 66L78 88"/><path fill="#E3B565" d="M546 84l26 6-26 6z"/>
+    <g class="hook"><path fill="#A8432F" d="M224 92h32v9h-32z"/><path stroke="#15294A" stroke-width="2" d="M232 101v32M248 101v32"/><path fill="#E3B565" d="M222 132h36v6h-36z"/></g>
+    <g class="ship"><path fill="#FBF4E4" d="M468 178h62v64h-62z"/><path fill="#D9CBB0" d="M514 178h16v64h-16z"/><path fill="#2B6C6B" d="M462 170h74v9h-74z"/><path fill="#1C3E5E" d="M476 188h11v11h-11zM494 188h11v11h-11zM476 210h11v11h-11zM494 210h11v11h-11z"/><path fill="#A8432F" d="M492 142h20v28h-20z"/><path fill="#FBF4E4" d="M492 150h20v6h-20z"/><g class="box"><path fill="#C8553D" d="M212 214h55v26h-55z"/><path fill="#A03F2C" d="M212 235h55v5h-55z"/><path stroke="#A03F2C" stroke-width="2" d="M218 219v16M226 219v16M234 219v16M242 219v16M250 219v16M258 219v16"/></g><g class="box"><path fill="#E3B565" d="M270 214h55v26h-55z"/><path fill="#C29447" d="M270 235h55v5h-55z"/><path stroke="#C29447" stroke-width="2" d="M276 219v16M284 219v16M292 219v16M300 219v16M308 219v16M316 219v16"/></g><g class="box"><path fill="#2F8273" d="M328 214h55v26h-55z"/><path fill="#23655A" d="M328 235h55v5h-55z"/><path stroke="#23655A" stroke-width="2" d="M334 219v16M342 219v16M350 219v16M358 219v16M366 219v16M374 219v16"/></g><g class="box"><path fill="#F1E3C6" d="M386 214h55v26h-55z"/><path fill="#D2C19C" d="M386 235h55v5h-55z"/><path stroke="#D2C19C" stroke-width="2" d="M392 219v16M400 219v16M408 219v16M416 219v16M424 219v16M432 219v16"/></g><g class="box"><path fill="#4F86A8" d="M212 186h55v26h-55z"/><path fill="#3C6A88" d="M212 207h55v5h-55z"/><path stroke="#3C6A88" stroke-width="2" d="M218 191v16M226 191v16M234 191v16M242 191v16M250 191v16M258 191v16"/></g><g class="box"><path fill="#C8553D" d="M270 186h55v26h-55z"/><path fill="#A03F2C" d="M270 207h55v5h-55z"/><path stroke="#A03F2C" stroke-width="2" d="M276 191v16M284 191v16M292 191v16M300 191v16M308 191v16M316 191v16"/></g><g class="box"><path fill="#2F8273" d="M328 186h55v26h-55z"/><path fill="#23655A" d="M328 207h55v5h-55z"/><path stroke="#23655A" stroke-width="2" d="M334 191v16M342 191v16M350 191v16M358 191v16M366 191v16M374 191v16"/></g><g class="box"><path fill="#E3B565" d="M386 186h55v26h-55z"/><path fill="#C29447" d="M386 207h55v5h-55z"/><path stroke="#C29447" stroke-width="2" d="M392 191v16M400 191v16M408 191v16M416 191v16M424 191v16M432 191v16"/></g><g class="box"><path fill="#F1E3C6" d="M212 158h55v26h-55z"/><path fill="#D2C19C" d="M212 179h55v5h-55z"/><path stroke="#D2C19C" stroke-width="2" d="M218 163v16M226 163v16M234 163v16M242 163v16M250 163v16M258 163v16"/></g><g class="box"><path fill="#C8553D" d="M270 158h55v26h-55z"/><path fill="#A03F2C" d="M270 179h55v5h-55z"/><path stroke="#A03F2C" stroke-width="2" d="M276 163v16M284 163v16M292 163v16M300 163v16M308 163v16M316 163v16"/></g><g class="box"><path fill="#4F86A8" d="M328 158h55v26h-55z"/><path fill="#3C6A88" d="M328 179h55v5h-55z"/><path stroke="#3C6A88" stroke-width="2" d="M334 163v16M342 163v16M350 163v16M358 163v16M366 163v16M374 163v16"/></g><g class="box"><path fill="#2F8273" d="M386 158h55v26h-55z"/><path fill="#23655A" d="M386 179h55v5h-55z"/><path stroke="#23655A" stroke-width="2" d="M392 163v16M400 163v16M408 163v16M416 163v16M424 163v16M432 163v16"/></g>
+    <path fill="#23557F" d="M166 236l30 6h352l22-10-22 58H206z"/><path fill="#A8432F" d="M196 274h356l-6 16H206z"/><path fill="#FBF4E4" d="M172 243l24 5h356l6-8v4l-7 10H196z"/></g>
+    <path class="near" fill="#1C6C8C" d="M-900 284q20 -11 40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0V332H-900z"/></svg>
+  <div class="words"><p class="boxes"><b><span id="aboard">0</span> of 12</b> boxes aboard</p>
+  <p class="late">Loading the harbour.<span id="late" hidden> The first visit takes the longest.</span></p>
+  <button type="button" id="quit">Read it without the film</button></div>
+</div>
 <canvas id="sea" aria-hidden="true"></canvas>
 <div id="tags" aria-hidden="true"></div>
 <p id="hint" class="toast" role="status" aria-live="polite"></p>
@@ -201,9 +213,9 @@ ask('img/open-'+k+'.avif','image');['port','joel','fleet'].forEach(function(n){a
 
 <script src="js/vendor/three.min.js" defer></script>
 <script src="js/vendor/lenis.min.js" defer></script>
-<script src="js/core.js" defer></script>
-<script src="js/load.js" defer></script>
-<script src="js/engine.js" defer></script>
-<script src="js/main.js" defer></script>
+<script src="js/core.js?v=5" defer></script>
+<script src="js/load.js?v=5" defer></script>
+<script src="js/engine.js?v=5" defer></script>
+<script src="js/main.js?v=5" defer></script>
 </body>
 </html>

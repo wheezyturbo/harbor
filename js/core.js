@@ -203,8 +203,17 @@ H.remat = function () { while (H.brush()); H.mats.forEach(function (m) { if (m.d
 /* everything the film will ever use is made ready behind the opening picture, so that no cut and no first touch of the page has to wait for it: programs, buffers, textures, skies.
    A phone's driver finishes a program only when it is first drawn with, into the kind of picture it will be used for, so each mesh is really drawn once into each of them, and then every shot of the film once.
    Little by little: the chip has the page to scroll meanwhile. beat() waits for the next picture of the page */
-function beat() { return new Promise(function (ok) { var done = false, f = function () { if (!done) { done = true; ok(); } }; if (window.requestAnimationFrame) window.requestAnimationFrame(f); setTimeout(f, 50); }); }
-function each(list, some, fn, till) { var i = 0; return new Promise(function (ok, no) { (function on() { try { var t0 = performance.now(); for (var k = 0; k < some && i < list.length && performance.now() - t0 < 6; k++) fn(list[i++]); } catch (e) { no(e); return; } if (i < list.length && !(till && performance.now() > till)) beat().then(on); else ok(); })(); }); }
+function beat(gl) {          // waits for the next picture of the page, and then until the chip has done all it was given: what is asked of it never piles up, and the loading screen keeps moving
+  return new Promise(function (ok) {
+    var done = false, f = function () {
+      if (done) return; done = true; if (!gl || !gl.fenceSync || gl.isContextLost()) { ok(); return; } var s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), t0 = performance.now(); if (!s) { ok(); return; } gl.flush();
+      (function look() { var r = gl.clientWaitSync(s, 0, 0); if (r === gl.TIMEOUT_EXPIRED && performance.now() - t0 < 4000) setTimeout(look, 4); else { gl.deleteSync(s); ok(); } })();
+    }; if (window.requestAnimationFrame) window.requestAnimationFrame(f); setTimeout(f, 120);
+  });
+}
+H.paused = false; function awake() { return H.paused ? new Promise(function (ok) { (function look() { if (H.paused) setTimeout(look, 250); else ok(); })(); }) : null; }          // the reader went to the pages: the rest waits
+H.progress = function () {};          // (part, 0..1) for the loading screen
+function each(list, some, fn, till, gl, part) { var i = 0; return new Promise(function (ok, no) { (function on() { try { var t0 = performance.now(); for (var k = 0; k < some && i < list.length && performance.now() - t0 < 6; k++) fn(list[i++]); } catch (e) { no(e); return; } if (part) H.progress(part, i / list.length); if (i < list.length && !(till && performance.now() > till)) beat(gl).then(awake).then(on); else ok(); })(); }); }
 function shadowMat(m) { return m.userData.shMat || (m.isInstancedMesh ? shMatI : m.isBatchedMesh ? shMatB : shMat); }
 /* the programs. three.js would ask after each one's health, and every question stops the page until the chip answers: only on a test (?hud) */
 H.warm = function (R, ask) {
@@ -213,11 +222,16 @@ H.warm = function (R, ask) {
   function make(m, mat, cam, sc) { var was = m.material; m.material = mat; try { R.compile(m, cam, sc); } finally { m.material = was; } var p = R.properties.get(mat).currentProgram; if (p && progs.indexOf(p) < 0) progs.push(p); }
   scene.traverse(function (m) { if (!m.isMesh) return; if ((m.layers.mask & 5) && kind(m, m.material)) jobs.push([m, m.material, camera, scene]); if (m.layers.isEnabled(1) && kind(m, shadowMat(m))) jobs.push([m, shadowMat(m), camera, scene]); });
   (H.q.post ? [pBlur, pSoft, pGlow, pOut] : []).concat(H.bakes ? H.bakes() : []).forEach(function (mat) { jobs.push([quad, mat, qc, qs]); });
-  return each(jobs, 3, function (j) { make(j[0], j[1], j[2], j[3]); }).then(function () { return new Promise(function (ok) { var t0 = performance.now(); (function look() { progs = progs.filter(function (p) { return !p.isReady(); }); if (progs.length && performance.now() - t0 < 20000) setTimeout(look, 16); else ok(); })(); }); });
+  /* a few at a time: a driver that builds them all at once leaves nothing of a small processor for the page */
+  var gl = R.getContext(), room = (navigator.hardwareConcurrency || 4) > 4 ? 4 : 2, at = 0, t0 = performance.now();
+  return new Promise(function (ok, no) { (function on() {
+    try { progs = progs.filter(function (p) { return !p.isReady(); }); while (at < jobs.length && progs.length < room) { var j = jobs[at++]; make(j[0], j[1], j[2], j[3]); if (progs.length && progs[progs.length - 1].isReady()) break; } } catch (e) { no(e); return; }
+    H.progress('paints', (at - progs.length) / jobs.length); if ((at < jobs.length || progs.length) && performance.now() - t0 < 45000) (gl.getExtension('KHR_parallel_shader_compile') ? new Promise(function (go) { setTimeout(go, 10); }) : beat(gl)).then(awake).then(on); else ok();
+  })(); });
 };
 /* the rehearsal. draw(shot) draws the start of a shot the way the film does */
 H.rehearse = function (R, draw) {
-  var till = performance.now() + 7000 /* a machine that can't finish by then won't hold the film either: it goes on without */, M = [], tex = [], had = {}, alone = new T.Scene(); alone.matrixWorldAutoUpdate = false; scene.updateMatrixWorld();
+  var till = performance.now() + 25000 /* a machine that can't finish by then won't hold the film either: it goes on without */, gl = R.getContext(), few = H.q.tier < 2 ? 1 : 2, M = [], tex = [], had = {}, alone = new T.Scene(); alone.matrixWorldAutoUpdate = false; scene.updateMatrixWorld();
   scene.traverse(function (m) { if (!m.isMesh || m.isBatchedMesh) return; M.push(m); var u = m.material.uniforms, k, v; for (k in u) { v = u[k].value; if (v && v.isDataTexture && !had[v.uuid]) { had[v.uuid] = 1; tex.push(v); } else if (v && v.isCanvasTexture && !had[v.uuid]) { had[v.uuid] = 1; tex.push(v); } } });
   var refl = H.mirrorTarget && H.q.refl ? H.mirrorTarget() : null, kinds = {};
   function one(m) {
@@ -230,9 +244,9 @@ H.rehearse = function (R, draw) {
   }
   /* only a corner of 16 points is painted: what takes time the first time is everything before the points */
   function corner(on) { [shRT, rtA, rtB, rtC, rtD, refl].forEach(function (t) { if (t) { t.scissorTest = on; if (on) t.scissor.set(0, 0, 16, 16); else t.scissor.set(0, 0, t.width, t.height); } }); R.setRenderTarget(null); R.setScissor(0, 0, on ? 16 : 1e5, on ? 16 : 1e5); R.setScissorTest(on); }
-  /* a paint that has not been drawn with yet is a slow first draw: two of those to a picture, the others as they come */
+  /* a paint that has not been drawn with yet is a slow first draw: one or two of those to a picture, the others as they come */
   if (shadowTarget()) { R.setRenderTarget(shRT); R.clear(); R.setRenderTarget(null); } if (H.q.post) filmTargets(R); corner(true); var fresh = [], known = []; M.forEach(function (m) { var k = m.material.uuid + (m.isInstancedMesh ? 'i' : ''); if (kinds[k]) known.push(m); else { kinds[k] = 1; fresh.push(m); } });
-  return each(tex, 3, function (t) { R.initTexture(t); }).then(function () { return H.skies ? each(H.skies(R), 2, function (f) { f(); }, till) : 0; }).then(function () { return each(fresh, 2, one, till); }).then(function () { return each(known, 14, one, till); }).then(function () { return each(H.SHOTS.map(function (_, i) { return i; }), 2, draw, till); }).then(function () { corner(false); }, function (e) { corner(false); throw e; });
+  return each(tex, 3, function (t) { R.initTexture(t); }, 0, gl).then(function () { return H.skies ? each(H.skies(R), few, function (f) { f(); }, till, gl, 'skies') : 0; }).then(function () { return each(fresh, few, one, till, gl, 'things'); }).then(function () { return each(known, 14, one, till, gl); }).then(function () { return each(H.SHOTS.map(function (_, i) { return i; }), few, draw, till, gl, 'shots'); }).then(function () { corner(false); return beat(gl); }, function (e) { corner(false); throw e; });
 };
 H.MAT = H.mat(); H.MAT2 = H.mat({}, {}, { side: T.DoubleSide }); H.CLOTH = H.mat({ CLOTH: 1, DET: '1.6', BUMP: '0.8' });
 

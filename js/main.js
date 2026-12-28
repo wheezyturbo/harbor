@@ -18,7 +18,7 @@ var sections = all('.ch'), N = sections.length, canvas = $('sea'), poster = $('p
 })();
 function label(on, text) { btn.setAttribute('aria-pressed', on ? 'true' : 'false'); btn.querySelector('span').textContent = text || (on ? 'on' : 'off'); }
 /* the story as pages, with a photograph of each scene */
-function pages(why) { root.classList.remove('film', 'shown', 'lost'); root.classList.add('calm'); if (why) { btn.disabled = true; label(false, 'unavailable'); } }
+function pages(why) { H.paused = true; root.classList.remove('film', 'shown', 'lost', 'loading', 'lift'); root.classList.add('calm'); if (why) { btn.disabled = true; label(false, 'unavailable'); } }
 
 /* ---------- a drawing context, or pages ---------- */
 var R = null, TIER = 2, SOFT = false;
@@ -39,18 +39,30 @@ function tierOf() {
 
 /* ---------- loading: the first picture of the film is already on the page; the live one takes its place without a seam ---------- */
 var ready = false, E = null, failed = false;
-function script(src) { return new Promise(function (ok, no) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = function () { no(new Error(src)); }; document.head.appendChild(s); }); }
+function script(src) { return new Promise(function (ok, no) { var s = document.createElement('script'); s.src = src; s.onload = function () { if (script.came) script.came(); ok(); }; s.onerror = function () { no(new Error(src)); }; document.head.appendChild(s); }); }
 /* what the page shows till the film runs: the opening for this shape of window, or the picture of a later chapter. The first one is put in by index.html */
 function still(i) { var im = poster.querySelector('img'), src = 'img/' + (i ? 'still-' + (i < 10 ? '0' : '') + i : 'open-' + (window.innerWidth / window.innerHeight < 0.9 ? 'tall' : 'wide')); if (!im) { im = document.createElement('img'); im.alt = ''; poster.appendChild(im); } if (im.getAttribute('src') === src + '.avif') return; im.onerror = function () { im.onerror = null; im.src = src + '.jpg'; }; im.src = src + '.avif'; }
 function load() {
   var fonts = document.fonts && document.fonts.load ? Promise.race([Promise.all([document.fonts.load('800 40px "Big Shoulders Display"'), document.fonts.ready]), new Promise(function (ok) { setTimeout(ok, 2500); })]).catch(function () {}) : Promise.resolve();
-  var breathe = H.breathe, packs = Promise.all(H.fetchPacks(['packs/port.bin', 'packs/joel.bin', 'packs/fleet.bin'])); packs.catch(function () {}); H.setTier(TIER);
+  var breathe = H.breathe, got = 0, came = function (x) { H.progress('files', ++got / 10); return x; }, packs = Promise.all(H.fetchPacks(['packs/port.bin', 'packs/joel.bin', 'packs/fleet.bin']).map(function (p) { return p.then(came); })); packs.catch(function () {}); H.setTier(TIER); script.came = came;
   return H.bits(H.brush).then(function () { return script('js/sea.js'); }).then(function () { return script('js/light.js'); }).then(function () { return script('js/atlas.js'); }).then(function () { return packs; }).then(function (three) {
     var list = [].concat(three[0], three[1], three[2]), i = 0; H.dismiss(); return H.bits(function () { H.adopt(list[i++]); return i < list.length; });
   }).then(breathe).then(function () { return script('js/port.js'); }).then(breathe).then(function () { return script('js/keeper.js'); }).then(breathe).then(function () { H.inPieces = true; return script('js/fleet.js'); }).then(breathe).then(function () { H.fleetInit(); }).then(breathe).then(function () { return script('js/direct.js'); }).then(function () { return fonts; }).then(function () {
     H.paintSigns(); H.remat(); makeTags(); return H.bits(function () { return !H.port.prepare(10); });
   }).then(function () { return Promise.all([H.warm(R, /[?&#]hud/.test(arg)), Promise.race([H.aoCame, new Promise(function (ok) { setTimeout(ok, 2500); })])]); }).then(rehearse);
 }
+/* ---------- the loading screen: a ship takes on twelve boxes, and each one stands for real work that is done. It lifts when the film has run evenly behind it ---------- */
+var dock = (function () {
+  var el = $('dock'), boxes = el ? Array.prototype.slice.call(el.querySelectorAll('.box')) : [], hook = el && el.querySelector('.hook'), num = $('aboard'), late = $('late'), N = boxes.length, part = {}, W8 = { files: 0.24, paints: 0.30, skies: 0.12, things: 0.17, shots: 0.12 }, on = 0, timer = 0, slow = 0, end = null, live = false;
+  function want() { var k, s = 0; for (k in W8) s += W8[k] * (part[k] || 0); return end ? N : Math.min(N - 1, Math.floor(s / 0.95 * N + 0.02)); }
+  function next() { timer = 0; if (!live) return; if (on < want()) { boxes[on++].classList.add('on'); num.textContent = on; el.setAttribute('aria-valuenow', on); if (hook) hook.style.transform = 'translateX(' + (on % 4) * 58 + 'px)'; timer = setTimeout(next, end ? 60 : 130); } else if (end) { var f = end; end = null; timer = setTimeout(function () { if (!live) return; live = false; clearTimeout(slow); f(); root.classList.add('lift'); setTimeout(function () { root.classList.remove('loading', 'lift'); }, 950); }, 320); } }
+  function tick() { if (!timer) next(); }
+  H.progress = function (k, p) { part[k] = Math.max(part[k] || 0, p); tick(); };
+  /* the wheel, a finger or a key would run the story on unseen */
+  function hold(e) { if (live && !(e.type === 'keydown' && !/^(Arrow|Page|Home|End| )/.test(e.key)) && !(e.target.closest && e.type === 'keydown' && e.target.closest('button, a'))) e.preventDefault(); } ['wheel', 'touchmove', 'keydown'].forEach(function (t) { window.addEventListener(t, hold, { passive: false }); });
+  var quit = $('quit'); if (quit) quit.addEventListener('click', function () { live = false; stop(); });
+  return { open: function () { if (!el) return; live = true; end = null; clearTimeout(slow); late.hidden = true; slow = setTimeout(function () { late.hidden = false; }, 9000); tick(); }, lift: function (f) { if (!el || !live) { root.classList.remove('loading'); f(); return; } end = f; tick(); } };
+})();
 /* ---------- small labels tied to the machinery: what each thing is in a cluster ---------- */
 var TAGS = [], F, K = H.K, SN; function tag(fn) { var el = document.createElement('div'); el.className = 'tag'; tagsEl.appendChild(el); TAGS.push({ el: el, fn: fn, txt: '', cls: '', on: false, w: 0, lx: 0, ly: 0 }); }
 function fixed(a, b, text, x, y, z) { tag(function (u, o) { if (u < a || u > b) return false; o.text = text; o.cls = ''; o.p.set(x, y, z); return true; }); }
@@ -91,12 +103,12 @@ function boxAt() { var m = film; if (m.st === 0) return undefined; if (m.st === 
 
 /* ---------- one frame ---------- */
 var W = 1, HH = 1, SH = 1, tall = false, mx = 0, my = 0, pmx = 0, pmy = 0, lastA = -1, lastS = false, lastO = true, cam = H.camera, now = 0, curU = 0, aimA = 0, aimK = 0, aimT = -99, rip = -99, opt = { tall: false, asp: 1, px: 0, py: 0, n: 0, pass: undefined, next: 0, spin: 0, still: false }, pp = T ? new T.Vector3() : null, tagO = { text: '', cls: '', p: T ? new T.Vector3() : null }, placed = new Float32Array(48), lastI = -1, moving = 0, posterAt = 0, turn = 0;
-function onSize(s) { W = s.W; HH = s.H; SH = s.SH; tall = H.tall = s.tall; R.setDrawingBufferSize(s.W, s.SH, s.dpr); cam.aspect = W / HH; cam.setViewOffset(W, HH, 0, 0, W, SH); H.U.uPx.value = s.dpr; turn++; if (!ready) { posterAt = E ? E.frame.i : 0; still(posterAt); } }
+function onSize(s) { W = s.W; HH = s.H; SH = s.SH; tall = H.tall = s.tall; R.setDrawingBufferSize(s.W, s.SH, s.dpr); cam.aspect = W / HH; cam.setViewOffset(W, HH, 0, 0, W, SH); H.U.uPx.value = s.dpr; turn++; }
 function onFrame(f) {
   now = f.t; curU = f.u; pmx += (mx - pmx) * Math.min(1, f.dt * 2.5); pmy += (my - pmy) * Math.min(1, f.dt * 2.5); if (Math.abs(f.v) > 0.05) moving = f.t;
   if (f.i !== lastI) { lastI = f.i; staff.forEach(function (a, i) { if (i === f.i) a.setAttribute('aria-current', 'step'); else a.removeAttribute('aria-current'); }); }
   var ck = clockAt(f.u); if (ck) clockEl.textContent = ck;
-  if (!ready) { words(f.u, false); if (posterAt !== f.i) { posterAt = f.i; still(f.i); } return; }
+  if (!ready) return;
   var u = run(f), spin = f.t * 0.42; words(f.u, film.st === 1 || film.st === 2);
   if (f.t - aimT < 2.6) aimK += (1 - aimK) * Math.min(1, f.dt * 3); else aimK -= aimK * Math.min(1, f.dt * 1.2); if (aimK > 0.002) { var da = aimA - spin; spin += Math.atan2(Math.sin(da), Math.cos(da)) * aimK; }
   H.seaU.uRip.value.z = f.t - rip; opt.tall = tall; opt.asp = W / HH; opt.px = pmx; opt.py = pmy; opt.n = film.shot; opt.pass = boxAt(); opt.next = film.next || 0; opt.more = SH / HH - 1; opt.spin = spin;
@@ -118,7 +130,7 @@ function measureWords() { WORDS.forEach(function (w) { var b = w.el.getBoundingC
 /* ---------- start, stop ---------- */
 var loading = null, gone = 0;
 function play() {
-  if (!context()) { if (SOFT && !asked) { pages(); label(false); } else pages(true); return; } root.classList.add('film'); root.classList.remove('calm', 'lost'); label(true);
+  if (!context()) { if (SOFT && !asked) { pages(); label(false); } else pages(true); return; } H.paused = false; root.classList.add('film'); root.classList.remove('calm', 'lost', 'lift'); label(true); if (ready) still(film.ch); else { root.classList.add('loading'); dock.open(); }
   E = HB.Engine.create({ canvas: canvas, sections: sections, Lenis: window.Lenis, maxPixels: SOFT ? 0.2e6 : [0.75e6, 1.25e6][TIER], onSlow: tooSlow, hud: /[?&#]hud/.test(arg), fixed: /[?&#]tier=/.test(arg) && /[?&#]fixed/.test(arg), onSize: function (s) { onSize(s); requestAnimationFrame(measureWords); }, onFrame: onFrame,
     onLost: function () { clearTimeout(gone); gone = setTimeout(function () { if (E) E.stop(); E = null; var i = film.ch; pages(true); window.scrollTo(0, sections[i].offsetTop - 70); }, 5000); root.classList.add('lost'); still(film.ch); }, onRestored: function () { clearTimeout(gone); try { H.seaDrop(); H.dropFilm(); H.resetClock(); H.paintSigns(); film.st = 2; film.k = 1; film.hold = -0.3; root.classList.remove('lost'); } catch (e) { E.stop(); pages(true); } } });
   E.start(); measureWords(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(measureWords); if (ready) { show(); return; }
@@ -131,7 +143,7 @@ function rehearse() {
 }
 /* back to the first moment: the letters have not come down yet */
 function opening() { H.resetClock(); H.barge.t0 = -1; }
-function show() { film.ch = Math.min(N - 1, Math.floor(E.frame.u)); film.shot = H.shotAt(E.frame.u); film.st = 0; ready = true; E.refresh(); requestAnimationFrame(function () { requestAnimationFrame(function () { if (E) E.tune(function (ok) { if (!ok && !asked) { tooSlow(); return; } opening(); E.reveal(); root.classList.add('shown'); }); }); }); }
+function show() { film.ch = Math.min(N - 1, Math.floor(E.frame.u)); film.shot = H.shotAt(E.frame.u); film.st = 0; ready = true; E.refresh(); requestAnimationFrame(function () { requestAnimationFrame(function () { if (E) E.tune(function (ok) { if (!ok && !asked) { tooSlow(); return; } dock.lift(function () { if (!E) return; opening(); E.reveal(); root.classList.add('shown'); }); }); }); }); }
 /* the film crawls even at its smallest: the pages tell the same story, and Motion still brings the film back */
 function tooSlow() { if (asked) return; setTimeout(function () { if (E) { stop(); btn.title = 'Motion went off by itself: this computer draws the film too slowly. Press to bring it back.'; } }, 0); }
 function stop() { var i = E ? E.frame.i : 0; if (E) E.stop(); E = null; pages(); label(false); if (i) window.scrollTo(0, sections[i].offsetTop - 70); }
